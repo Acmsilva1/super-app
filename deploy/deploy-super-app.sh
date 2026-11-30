@@ -79,8 +79,13 @@ if [[ -f features/auth/biometric.js ]]; then
   echo "features/auth/biometric.js ainda presente — abortando." >&2
   exit 1
 fi
-if ! grep -q 'SESSION_TTL_MS' index.html; then
-  echo "index.html sem SESSION_TTL_MS (sessão de 3h) — abortando." >&2
+# Sessão do navegador sem TTL local (abre direto pelo ícone/URL com refresh persistido).
+if grep -q 'SESSION_TTL_MS' index.html; then
+  echo "index.html ainda contém SESSION_TTL_MS (TTL local) — abortando." >&2
+  exit 1
+fi
+if ! grep -q 'restoreSession' index.html; then
+  echo "index.html sem restoreSession (boot sem gate forçado) — abortando." >&2
   exit 1
 fi
 if [[ -f api/webauthn.js ]] && ! grep -q '410' api/webauthn.js; then
