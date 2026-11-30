@@ -7200,45 +7200,15 @@
             initialized: false,
             authConfig: null,
             originalFetch: window.fetch.bind(window),
-            SESSION_TTL_MS: 3 * 60 * 60 * 1000,
+            // Sessão do navegador sem TTL local: o app permanece aberto pelo ícone/URL
+            // enquanto o refresh token do Supabase continuar válido (persistSession + autoRefresh).
             SESSION_DEADLINE_KEY: 'superapp_session_deadline',
-
-            readSessionDeadline() {
-                try {
-                    const raw = localStorage.getItem(this.SESSION_DEADLINE_KEY);
-                    const value = Number(raw);
-                    return Number.isFinite(value) && value > 0 ? value : 0;
-                } catch {
-                    return 0;
-                }
-            },
-
-            markSessionDeadline(fromMs = Date.now()) {
-                try {
-                    localStorage.setItem(this.SESSION_DEADLINE_KEY, String(fromMs + this.SESSION_TTL_MS));
-                } catch { /* private mode */ }
-            },
 
             clearSessionDeadline() {
                 try { localStorage.removeItem(this.SESSION_DEADLINE_KEY); } catch { /* ignore */ }
                 try { localStorage.removeItem('superapp_biometric'); } catch { /* ignore */ }
                 try { localStorage.removeItem('superapp_biometric_verified_user'); } catch { /* ignore */ }
                 try { sessionStorage.removeItem('superapp_biometric_verified_session'); } catch { /* ignore */ }
-            },
-
-            async enforceSessionDeadline() {
-                if (this.fixedMode || this.offlineMode) return true;
-                const deadline = this.readSessionDeadline();
-                if (!deadline) {
-                    this.markSessionDeadline();
-                    return true;
-                }
-                if (Date.now() <= deadline) return true;
-                await this.client?.auth?.signOut?.({ scope: 'local' }).catch(() => {});
-                this.clearSessionDeadline();
-                this.session = null;
-                this.showGate('login', 'Sua sessão expirou. Entre novamente com e-mail e senha.');
-                return false;
             },
 
             createPasswordAuthClient() {
@@ -7362,6 +7332,23 @@
             showApp() {
                 document.body.classList.remove('auth-locked');
                 document.body.classList.add('auth-ready');
+                // Sem saída manual: o PWA permanece aberto ao tocar no ícone/URL.
+                const logoutBtn = document.getElementById('authLogoutBtn');
+                if (logoutBtn) logoutBtn.style.display = 'none';
+            },
+
+            async restoreSession() {
+                const { data } = await this.client.auth.getSession();
+                this.session = data?.session || null;
+                if (this.session) return this.session;
+                if (this.fixedMode || this.offlineMode) return null;
+                try {
+                    const { data: refreshed } = await this.client.auth.refreshSession();
+                    this.session = refreshed?.session || null;
+                } catch {
+                    this.session = null;
+                }
+                return this.session;
             },
 
             async init() {
@@ -7369,19 +7356,19 @@
                     await this.configureClient();
                     this.bindEvents();
                     this.installFetchAuth();
-                    const { data } = await this.client.auth.getSession();
-                    this.session = data?.session || null;
+                    // Remove TTL local legado (3h) para não forçar logout ao reabrir o ícone/URL.
+                    this.clearSessionDeadline();
+                    await this.restoreSession();
 
-                    if (!this.session) {
-                        this.clearSessionDeadline();
-                        this.showGate('login');
-                        return false;
+                    // Com sessão persistida (refresh automático) ou modo fixed: abre direto, sem gate.
+                    if (this.session || this.fixedMode) {
+                        this.showApp();
+                        return true;
                     }
 
-                    if (!(await this.enforceSessionDeadline())) return false;
-
-                    this.showApp();
-                    return true;
+                    // Sem sessão salva (1º acesso ou dados limpos): único caso em que o login aparece.
+                    this.showGate('login');
+                    return false;
                 } catch (error) {
                     this.showGate('login', error?.message || 'Nao foi possivel iniciar o login.');
                     return false;
@@ -7391,11 +7378,6 @@
             bindEvents() {
                 if (this.initialized) return;
                 this.initialized = true;
-
-                document.addEventListener('visibilitychange', () => {
-                    if (document.visibilityState !== 'visible' || !this.session) return;
-                    this.enforceSessionDeadline();
-                });
 
                 document.querySelectorAll('[data-auth-tab]').forEach((btn) => {
                     btn.addEventListener('click', () => this.setMode(btn.dataset.authTab));
@@ -7475,7 +7457,7 @@
                         });
                         if (sessionError) throw sessionError;
                     }
-                    this.markSessionDeadline();
+                    this.clearSessionDeadline();
                     window.location.replace(window.location.pathname);
                     } catch (error) {
                         this.setMessage(error?.message || 'Não foi possível entrar. Tente novamente.', 'error');
