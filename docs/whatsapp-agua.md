@@ -1,6 +1,6 @@
 # Água pelo WhatsApp
 
-O Super App gera o lembrete e envia à mensageria um `water_prompt` assinado quando o perfil tem meta diária em ml. A mensageria apresenta as opções 100, 200, 300, 400, 500 ml, 1 L e 2 L. Depois de validar o destinatário e a seleção, chama o backend do Super App; a confirmação no WhatsApp só deve ser enviada após resposta de sucesso e mostra o total diário e o restante até a meta.
+O Super App gera o lembrete e envia à mensageria um `water_prompt` assinado quando o perfil tem meta diária em ml. A mensageria mostra o progresso e pergunta, de forma opcional, se a pessoa quer lançar água com as opções **500 ml, 1 L e 2 L**. Não é obrigatório responder: no próximo agendamento do mesmo perfil/evento a mensagem anterior é apagada e um novo lembrete é enviado (o mesmo vale para dieta e resumo financeiro). Depois de validar o destinatário e a seleção, a mensageria chama o backend do Super App; a confirmação no WhatsApp só deve ser enviada após resposta de sucesso e mostra o total diário e o restante até a meta.
 
 ## Ativação
 
@@ -36,7 +36,7 @@ Authorization: Bearer <WHATSAPP_WATER_CALLBACK_TOKEN>
 Content-Type: application/json
 ```
 
-Corpo: `{ "water_prompt": { ... }, "amount_ml": 200 }`. Somente números inteiros entre as sete opções são aceitos. Resposta 200:
+Corpo: `{ "water_prompt": { ... }, "amount_ml": 500 }`. No bot WhatsApp só entram **500, 1000 e 2000** ml; o app continua aceitando também 100–400 ml pelos botões da interface. Resposta 200:
 
 ```json
 {

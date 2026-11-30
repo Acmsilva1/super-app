@@ -137,7 +137,7 @@ function formatWaterAlert(report) {
   lines.push(report.restante_ml > 0
     ? `🎯 Faltam ${report.restante_ml} ml para a meta.`
     : '🏆 Meta de água concluída. Mandou bem!');
-  lines.push('Quanto você bebeu agora? Escolha 100, 200, 300, 400, 500 ml, 1 L ou 2 L nos botões ou responda a esta mensagem, por exemplo: 200 ml.');
+  lines.push('Quer lançar água agora? (opcional) Na mensageria dá para escolher 500 ml, 1 L ou 2 L. Se não responder, no próximo lembrete este some e chega um novo.');
   return lines.join('\n');
 }
 
