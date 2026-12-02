@@ -1,9 +1,8 @@
 import { expect, it } from 'vitest';
 import {
-  DAILY_WATER_HISTORY_LIMIT,
   formatDailyWaterHistoryDate,
-  limitDailyWaterHistory,
   renderDailyWaterHistory,
+  sortDailyWaterHistory,
 } from '../../features/saude/service/consumoAguaHistory.js';
 
 function row(data, meta_ml = 4000, realizado_ml = 2000) {
@@ -14,7 +13,7 @@ function logs(html) {
   return [...html.matchAll(/<div class="saude-water-log">[\s\S]*?<\/div>/g)].map((match) => match[0]);
 }
 
-it('mantém no máximo 10 dias, do mais recente para o mais antigo', () => {
+it('ordena todos os dias do mais recente para o mais antigo, sem cortar a lista', () => {
   const history = [
     row('2026-11-01'),
     row('2026-11-20'),
@@ -30,10 +29,9 @@ it('mantém no máximo 10 dias, do mais recente para o mais antigo', () => {
     row('2026-11-22'),
     row('2026-10-30'),
   ];
-  const limited = limitDailyWaterHistory(history);
-  expect(DAILY_WATER_HISTORY_LIMIT).toBe(10);
-  expect(limited).toHaveLength(10);
-  expect(limited.map((item) => item.data)).toEqual([
+  const sorted = sortDailyWaterHistory(history);
+  expect(sorted).toHaveLength(13);
+  expect(sorted.map((item) => item.data)).toEqual([
     '2026-11-27',
     '2026-11-25',
     '2026-11-22',
@@ -44,35 +42,37 @@ it('mantém no máximo 10 dias, do mais recente para o mais antigo', () => {
     '2026-11-10',
     '2026-11-08',
     '2026-11-05',
+    '2026-11-03',
+    '2026-11-01',
+    '2026-10-30',
   ]);
-  expect(limited.some((item) => item.data === '2026-11-03' || item.data === '2026-11-01' || item.data === '2026-10-30')).toBe(false);
 });
 
 it('ignora entradas inválidas e devolve vazio quando não há histórico', () => {
-  expect(limitDailyWaterHistory(null)).toEqual([]);
-  expect(limitDailyWaterHistory([null, {}, row(''), row('2026-11-20')])).toEqual([row('2026-11-20')]);
+  expect(sortDailyWaterHistory(null)).toEqual([]);
+  expect(sortDailyWaterHistory([null, {}, row(''), row('2026-11-20')])).toEqual([row('2026-11-20')]);
 });
 
-it('renderiza só as 10 linhas mais recentes no histórico diário', () => {
+it('renderiza todas as linhas do histórico no container com rolagem', () => {
   const history = Array.from({ length: 15 }, (_, index) => {
     const day = String(30 - index).padStart(2, '0');
     return row(`2026-11-${day}`, 4000, 1000 + index);
   });
   const html = renderDailyWaterHistory(history);
   const rows = logs(html);
-  expect(rows).toHaveLength(10);
+  expect(html).toContain('class="saude-table-wrap saude-water-history-list"');
+  expect(rows).toHaveLength(15);
   expect(html).toContain('datetime="2026-11-30"');
   expect(html).toContain(formatDailyWaterHistoryDate('2026-11-30'));
-  expect(html).toContain('datetime="2026-11-21"');
-  expect(html).not.toContain('datetime="2026-11-20"');
-  expect(html).not.toContain('datetime="2026-11-16"');
+  expect(html).toContain('datetime="2026-11-16"');
   expect(rows[0]).toContain('datetime="2026-11-30"');
-  expect(rows[9]).toContain('datetime="2026-11-21"');
+  expect(rows[14]).toContain('datetime="2026-11-16"');
 });
 
 it('mostra o estado vazio quando ainda não há dias anteriores', () => {
   const html = renderDailyWaterHistory([]);
   expect(html).toContain('saude-empty');
   expect(html).toContain('O primeiro registro aparecerá aqui após a virada do dia.');
+  expect(html).not.toContain('saude-water-history-list');
   expect(logs(html)).toHaveLength(0);
 });

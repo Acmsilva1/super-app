@@ -401,9 +401,10 @@ const SAUDE_STYLES = `
     .saude-water-profile__open-label { color: #67e8f9; font-size: .76rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
     .saude-water-profile__edit { position: absolute; top: .7rem; right: .7rem; z-index: 2; width: 2.25rem; height: 2.25rem; display: grid; place-items: center; border: 1px solid rgba(148, 163, 184, .25); border-radius: .7rem; background: rgba(15, 23, 42, .82); color: #94a3b8; cursor: pointer; }
     .saude-water-profile__edit:hover { background: rgba(56, 189, 248, .12); color: #67e8f9; }
-    .saude-water-history { margin-top: 1.2rem; }
+    .saude-water-history { margin-top: 1.2rem; --saude-water-log-font: .82rem; --saude-water-log-leading: 1.25; --saude-water-log-pad-y: 1.6rem; }
     .saude-water-history h3 { margin: 0 0 .65rem; font-size: .95rem; }
-    .saude-water-log { display: grid; grid-template-columns: minmax(7rem, .7fr) 1fr 1fr; gap: .75rem; padding: .8rem .9rem; border-bottom: 1px solid rgba(148, 163, 184, .14); font-size: .82rem; }
+    .saude-table-wrap.saude-water-history-list { max-height: calc(10 * (var(--saude-water-log-font) * var(--saude-water-log-leading) + var(--saude-water-log-pad-y)) + 9px); overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+    .saude-water-log { display: grid; grid-template-columns: minmax(7rem, .7fr) 1fr 1fr; gap: .75rem; padding: .8rem .9rem; border-bottom: 1px solid rgba(148, 163, 184, .14); font-size: var(--saude-water-log-font, .82rem); line-height: var(--saude-water-log-leading, 1.25); }
     .saude-water-log:last-child { border-bottom: 0; }
     .saude-water-log span { color: var(--saude-texto-secundario); }
     .saude-water-log strong { color: var(--saude-texto); }
@@ -524,6 +525,7 @@ const SAUDE_STYLES = `
       .saude-water-profiles { grid-template-columns: 1fr; }
       .saude-water-log { grid-template-columns: 1fr 1fr; }
       .saude-water-log time { grid-column: 1 / -1; }
+      .saude-table-wrap.saude-water-history-list { max-height: calc(10 * (var(--saude-water-log-font) * var(--saude-water-log-leading) * 2 + .75rem + var(--saude-water-log-pad-y)) + 9px); overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
       .saude-confirm-dialog__body { grid-template-columns: 1fr; }
       .saude-confirm-dialog__actions { flex-direction: column-reverse; }
       .saude-confirm-dialog__actions .saude-btn { width: 100%; }

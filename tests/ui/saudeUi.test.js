@@ -160,6 +160,8 @@ describe('UI mobile do módulo Saúde', () => {
     expect(modalSource).toContain('Histórico diário');
     expect(modalSource).toContain('renderDailyWaterHistory(state.waterHistory)');
     expect(modalSource.indexOf('saude-water-amounts')).toBeLessThan(modalSource.indexOf('Histórico diário'));
+    expect(source).toContain('.saude-table-wrap.saude-water-history-list { max-height: calc(10 * (var(--saude-water-log-font) * var(--saude-water-log-leading) + var(--saude-water-log-pad-y)) + 9px); overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }');
+    expect(source).toContain('.saude-table-wrap.saude-water-history-list { max-height: calc(10 * (var(--saude-water-log-font) * var(--saude-water-log-leading) * 2 + .75rem + var(--saude-water-log-pad-y)) + 9px); overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }');
     expect(source).toContain('class="saude-bank-water__open" data-saude-action="open-water-tracker"');
     expect(source).not.toContain('function renderWater(container, state)');
   });
