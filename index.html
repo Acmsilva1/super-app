@@ -8443,7 +8443,7 @@
                     event.stopPropagation();
                 }
                 try {
-                    const mod = await import('./features/saude/homeWaterQuick.js?v=2026-10-13-water-quick-v2');
+                    const mod = await import('./features/saude/homeWaterQuick.js?v=2026-10-13-water-quick-v3');
                     await mod.openHomeWaterQuickModal({
                         launchSaude: (intent) => this.openSaudeAt(intent),
                     });

@@ -5,7 +5,13 @@ import {
   loadLocalWater,
   migrateLocalWaterDataToHealthProfiles,
   updateLocalWaterProgress,
+  waterDateInSaoPaulo,
 } from './service/consumoAguaLocalService.js';
+import {
+  readWaterSnapshot,
+  waterEntryForToday,
+  writeWaterSnapshot,
+} from './homeWaterQuickCache.js';
 import {
   refreshWaterVictoryPresentation,
   removeWaterCelebration,
@@ -258,6 +264,35 @@ async function reloadWaterState(state) {
   applyWaterState(state, data);
 }
 
+function renderSignature(state) {
+  return JSON.stringify([
+    state.step,
+    state.profileId,
+    state.profiles.map((profile) => [profile.id, profile.nome]),
+    state.config,
+    state.today && [state.today.realizado_ml, state.today.meta_ml],
+    state.error,
+  ]);
+}
+
+function persistSnapshot(state) {
+  if (!state.profiles.length) return;
+  const snapshot = state.snapshot;
+  snapshot.profiles = state.profiles.map((profile) => ({ id: Number(profile.id), nome: String(profile.nome) }));
+  const profileIds = new Set(snapshot.profiles.map((profile) => profile.id));
+  if (state.profileId != null) snapshot.profileId = Number(state.profileId);
+  for (const key of Object.keys(snapshot.entries)) {
+    if (!profileIds.has(Number(key))) delete snapshot.entries[key];
+  }
+  if (state.profileId != null && state.config && state.today) {
+    snapshot.entries[Number(state.profileId)] = {
+      config: { ...state.config },
+      today: { ...state.today, data: state.today.data || waterDateInSaoPaulo() },
+    };
+  }
+  writeWaterSnapshot(snapshot);
+}
+
 export async function openHomeWaterQuickModal(options = {}) {
   ensureStyles();
   document.querySelector('.home-water-quick-overlay')?.remove();
@@ -276,10 +311,15 @@ export async function openHomeWaterQuickModal(options = {}) {
     today: null,
     busy: false,
     waterPatchInFlight: false,
+    pendingCheckin: null,
+    mutations: 0,
+    hydration: 0,
+    snapshot: readWaterSnapshot(),
     error: null,
   };
 
   const close = () => {
+    state.hydration += 1;
     removeWaterCelebration(overlay);
     removeWaterCelebration(document.body);
     overlay.remove();
@@ -289,7 +329,54 @@ export async function openHomeWaterQuickModal(options = {}) {
     paintModal(overlay, state, options);
   };
 
-  const openProfileTracker = async (profileId) => {
+  /**
+   * Atualiza perfis e consumo em segundo plano sobre o que já está na tela.
+   * Resposta anterior a um registro feito nesta abertura não sobrescreve o total.
+   */
+  const hydrate = async ({ withProfiles = true } = {}) => {
+    const token = ++state.hydration;
+    const profileId = state.profileId;
+    const mutationsAtStart = state.mutations;
+    const [profilesResult, waterResult] = await Promise.allSettled([
+      withProfiles ? loadHealthProfiles() : Promise.resolve(null),
+      requestWater('GET', { profile_id: profileId }),
+    ]);
+    if (!overlay.isConnected || token !== state.hydration || String(state.profileId) !== String(profileId)) return;
+
+    const before = renderSignature(state);
+    let profileGone = false;
+    if (profilesResult.status === 'fulfilled' && Array.isArray(profilesResult.value)) {
+      state.profiles = profilesResult.value;
+      profileGone = !state.profiles.some((profile) => Number(profile.id) === Number(profileId));
+    }
+    if (profileGone) {
+      state.profileId = null;
+      state.config = null;
+      state.today = null;
+      const nextProfileId = resolveInitialProfileId(state.profiles);
+      if (nextProfileId != null) {
+        await openProfileTracker(nextProfileId, { useCache: false });
+        return;
+      }
+      state.step = 'choose-profile';
+      persistSnapshot(state);
+      await refresh();
+      return;
+    }
+
+    let confirmed = false;
+    if (waterResult.status === 'fulfilled') {
+      const stale = state.mutations !== mutationsAtStart || state.waterPatchInFlight;
+      const data = { ...waterResult.value };
+      if (stale) delete data.today;
+      applyWaterState(state, data);
+      confirmed = !stale;
+    }
+    if (confirmed) persistSnapshot(state);
+    if (renderSignature(state) !== before) await refresh();
+  };
+
+  const openProfileTracker = async (profileId, { useCache = true } = {}) => {
     const previousProfileId = state.profileId;
     if (String(previousProfileId) !== String(profileId)) {
       removeWaterCelebration(document.body);
@@ -298,13 +385,24 @@ export async function openHomeWaterQuickModal(options = {}) {
     state.profileId = profileId;
     state.config = null;
     state.today = null;
-    state.busy = true;
     state.error = null;
     state.step = 'active';
+    const cached = useCache ? waterEntryForToday(state.snapshot.entries[Number(profileId)]) : null;
+    if (cached) {
+      state.config = { ...cached.config };
+      state.today = { ...cached.today };
+      state.busy = false;
+      writeLastProfileId(profileId);
+      await refresh();
+      hydrate({ withProfiles: false }).catch(() => {});
+      return;
+    }
+    state.busy = true;
     await refresh();
     try {
       await reloadWaterState(state);
       writeLastProfileId(state.profileId);
+      persistSnapshot(state);
     } catch (error) {
       state.error = error instanceof Error ? error.message : 'Não foi possível carregar o consumo de água.';
       state.config = null;
@@ -320,13 +418,42 @@ export async function openHomeWaterQuickModal(options = {}) {
     }
   };
 
+  const openFromSnapshot = () => {
+    const { profiles } = state.snapshot;
+    const profileId = resolveInitialProfileId(profiles);
+    if (profileId == null) return false;
+    const entry = waterEntryForToday(state.snapshot.entries[Number(profileId)]);
+    if (!entry) return false;
+    state.profiles = profiles.map((profile) => ({ ...profile }));
+    state.profileId = profileId;
+    state.config = { ...entry.config };
+    state.today = { ...entry.today };
+    state.loadingProfiles = false;
+    return true;
+  };
+
   const bootstrap = async () => {
+    const guessedProfileId = isLocalWaterStorageMode() ? null : readLastProfileId();
     try {
-      state.profiles = await loadHealthProfiles();
+      const profilesRequest = loadHealthProfiles();
+      const earlyWater = guessedProfileId != null
+        ? requestWater('GET', { profile_id: guessedProfileId }).catch(() => null)
+        : null;
+      state.profiles = await profilesRequest;
       state.loadingProfiles = false;
       const initialProfileId = resolveInitialProfileId(state.profiles);
       if (initialProfileId != null) {
-        await openProfileTracker(initialProfileId);
+        const early = earlyWater && Number(initialProfileId) === guessedProfileId ? await earlyWater : null;
+        if (early) {
+          state.profileId = initialProfileId;
+          state.error = null;
+          applyWaterState(state, early);
+          writeLastProfileId(initialProfileId);
+          persistSnapshot(state);
+          await refresh();
+          return;
+        }
+        await openProfileTracker(initialProfileId, { useCache: false });
         return;
       }
       state.step = 'choose-profile';
@@ -373,32 +500,57 @@ export async function openHomeWaterQuickModal(options = {}) {
     }
     const doseBtn = event.target.closest('[data-water-amount]');
     if (doseBtn && !state.busy && !state.waterPatchInFlight && state.today) {
-      const amount=Number(doseBtn.dataset.waterAmount);
+      const amount = Number(doseBtn.dataset.waterAmount);
       if (!validWaterAmount(amount)) return;
-      const profileId=state.profileId;
-      const before=waterIntakePercent(state.today);
-      state.waterPatchInFlight=true;
-      syncHomeWaterQuickDom(overlay,state,{skipWaterDrop:true});
-      if(state.pendingCheckin?.profileId!==profileId) state.pendingCheckin=null;
-      state.pendingCheckin ||= {amount,profileId,requestId:crypto.randomUUID()};
-      if(state.pendingCheckin.amount!==amount){state.waterPatchInFlight=false;await syncHomeWaterQuickDom(overlay,state,{skipWaterDrop:true});return;}
+      const profileId = state.profileId;
+      if (state.pendingCheckin?.profileId !== profileId) state.pendingCheckin = null;
+      if (state.pendingCheckin && state.pendingCheckin.amount !== amount) {
+        showAppConfirmation(`Repita ${state.pendingCheckin.amount} ml para confirmar a tentativa anterior.`);
+        return;
+      }
+      state.pendingCheckin ||= { amount, profileId, requestId: crypto.randomUUID() };
+      const { requestId } = state.pendingCheckin;
+      const previousToday = state.today;
+      const before = waterIntakePercent(previousToday);
+      const optimisticToday = { ...previousToday, realizado_ml: previousToday.realizado_ml + amount };
+      state.mutations += 1;
+      const hadError = Boolean(state.error);
+      state.waterPatchInFlight = true;
+      state.error = null;
+      state.today = optimisticToday;
+      syncHomeWaterQuickDom(overlay, state, { animateFillFrom: before });
       try {
-        const data=await requestWater('PATCH',{profile_id:profileId,quantidade_ml:amount,request_id:state.pendingCheckin.requestId});
-        if (!overlay.isConnected || state.profileId!==profileId) return;
-        applyWaterState(state,data);state.pendingCheckin=null;
+        const data = await requestWater('PATCH', { profile_id: profileId, quantidade_ml: amount, request_id: requestId });
+        applyWaterState(state, data);
+        state.pendingCheckin = null;
+        persistSnapshot(state);
         showAppConfirmation(`Check-in confirmado: ${amount} ml registrados.`);
-        writeLastProfileId(state.profileId);state.error=null;
-        await syncHomeWaterQuickDom(overlay,state,{animateFillFrom:before});
-      } catch(error) {
-        state.error=error instanceof Error?error.message:'Não foi possível registrar o consumo.';
-        if(overlay.isConnected) showAppConfirmation(`${state.error} Repita a opção de ${amount} ml para tentar novamente.`);
+        if (overlay.isConnected) {
+          const diverged = state.today.realizado_ml !== optimisticToday.realizado_ml;
+          await syncHomeWaterQuickDom(overlay, state, diverged
+            ? { animateFillFrom: waterIntakePercent(optimisticToday) }
+            : { skipWaterDrop: true });
+        }
+      } catch (error) {
+        state.today = previousToday;
+        const reason = error instanceof Error ? error.message : 'Não foi possível registrar o consumo.';
+        if (overlay.isConnected) {
+          state.error = reason;
+          showAppConfirmation(`${reason} Repita a opção de ${amount} ml para tentar novamente.`);
+          syncHomeWaterQuickDom(overlay, state, { animateFillFrom: waterIntakePercent(optimisticToday) });
+          hydrate({ withProfiles: false }).catch(() => {});
+        } else {
+          showAppConfirmation(`${reason} O registro de ${amount} ml não foi salvo.`);
+        }
       } finally {
-        state.waterPatchInFlight=false;
-        if(overlay.isConnected) syncHomeWaterQuickDom(overlay,state,{skipWaterDrop:true});
+        state.waterPatchInFlight = false;
+        if (overlay.isConnected) {
+          if (state.error || hadError) await refresh();
+          else syncHomeWaterQuickDom(overlay, state, { skipWaterDrop: true });
+        }
       }
       return;
     }
-
   });
 
   overlay.addEventListener('change', async (event) => {
@@ -416,6 +568,11 @@ export async function openHomeWaterQuickModal(options = {}) {
     if (event.key === 'Escape') close();
   });
 
+  if (openFromSnapshot()) {
+    paintModal(overlay, state, options);
+    await hydrate();
+    return;
+  }
   paintModal(overlay, state, options);
   await bootstrap();
 }
