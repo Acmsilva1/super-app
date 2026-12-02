@@ -1,5 +1,6 @@
 import {createTrainingRepository} from './repository.js';
 import {TRAINING_TYPES} from './localStore.js';
+import {ensureHomeTrainingStyles} from './ensureStyles.js';
 const escape=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#039;');
 export const HOME_TRAINING_PROFILE_KEY='superapp:home-training:last-profile';
 const workoutKey=profile=>`superapp:home-training:last-workout:${profile}`;
@@ -20,22 +21,10 @@ function initialGroup(row){
  return row.grupos[0];
 }
 export async function openHomeTrainingQuick({launchSaude}={}){
+ ensureHomeTrainingStyles();
  document.querySelector('[data-home-training-overlay]')?.remove();
  const overlay=document.createElement('div');overlay.dataset.homeTrainingOverlay='';
- overlay.innerHTML=`<style>
- [data-home-training-overlay]{position:fixed;inset:0;z-index:1300;display:grid;place-items:center;padding:1rem;background:#020617bd;backdrop-filter:blur(4px)}
- .home-training-picker{width:min(100%,29rem);max-height:85dvh;overflow:auto;box-sizing:border-box;background:var(--bk-surface,#fff);color:var(--bk-ink,#20463c);border-radius:1rem;padding:1.2rem;font-family:var(--bk-font,Arial,sans-serif);box-shadow:0 18px 60px #0005}
- .home-training-picker header{display:flex;justify-content:space-between;align-items:center;gap:1rem}.home-training-picker h3{margin:0;font-size:1.1rem}
- .home-training-picker button,.home-training-picker select{font:inherit;min-height:2.7rem;border:1px solid var(--bk-line,#d1d3d4);border-radius:.7rem;background:var(--bk-surface,#fff);color:var(--bk-ink,#20463c);padding:.6rem .85rem}
- .home-training-picker button{cursor:pointer}.home-training-picker p{font-size:.85rem;line-height:1.5}
- .home-training-picker label{display:grid;gap:.4rem;margin:.85rem 0;font-size:.8rem;font-weight:600}.home-training-picker select{width:100%;box-sizing:border-box}
- .home-training-tabs{display:flex;gap:.4rem;overflow:auto;padding:.5rem 0;margin:.6rem 0}.home-training-tabs button{white-space:nowrap;font-size:.8rem}
- .home-training-tabs button[aria-pressed="true"]{background:var(--bk-primary,#327746);color:var(--bk-primary-ink,#fff);border-color:var(--bk-primary,#327746)}
- .home-training-list{list-style:none;padding:0;margin:.75rem 0}.home-training-list li{display:flex;align-items:center;gap:.7rem;padding:.85rem;border:1px solid var(--bk-line,#d1d3d4);border-radius:.7rem;margin:.45rem 0;font-size:.9rem;overflow-wrap:anywhere}
- .home-training-list .number{display:grid;place-items:center;flex:none;width:1.7rem;height:1.7rem;border-radius:.5rem;background:var(--bk-bg,#f3f7f3);color:var(--bk-primary,#327746);font-size:.75rem;font-weight:700}
- .home-training-detail{border-top:1px solid var(--bk-line,#d1d3d4);padding-top:.85rem;margin-top:.85rem}.home-training-meta{color:var(--bk-muted,#4b6e61);margin:.4rem 0}
- .home-training-manage{width:100%;margin-top:.75rem;font-size:.8rem!important}.home-training-picker [role="alert"]{color:#a02220}
- </style><section class="home-training-picker" role="dialog" aria-modal="true" aria-labelledby="home-training-title"><header><h3 id="home-training-title"><i class="fas fa-dumbbell" aria-hidden="true"></i> Meu treino</h3><button type="button" data-training-close aria-label="Fechar">×</button></header><div data-training-picker-body></div></section>`;
+ overlay.innerHTML=`<section class="home-training-picker" role="dialog" aria-modal="true" aria-labelledby="home-training-title"><header><h3 id="home-training-title"><i class="fas fa-dumbbell" aria-hidden="true"></i> Meu treino</h3><button type="button" data-training-close aria-label="Fechar">×</button></header><div data-training-picker-body></div></section>`;
  document.body.appendChild(overlay);
  const body=overlay.querySelector('[data-training-picker-body]');
  let profiles=[],profile=null,rows=[],selected=null,groupId=null,loading=true,error='',version=0;

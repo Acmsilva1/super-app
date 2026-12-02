@@ -2209,7 +2209,7 @@ export async function renderSaudeContent(container, {intent=null} = {}) {
       renderProfileDetail(container, state);
       if (state.profileScreenLoading) {
         try {
-          if(screen==='treinos') state.trainingModule=await import('../treino/index.js?v=2026-12-02-categorias-v1');
+          if(screen==='treinos') state.trainingModule=await import('../treino/index.js?v=2026-12-02-treino-modal-v1');
           else await loadSelectedProfileScreen(state, profile, screen);
         } catch (error) {
           if (state.disposed || version !== state.profileRequestVersion) return;
@@ -3232,7 +3232,7 @@ export async function renderSaudeContent(container, {intent=null} = {}) {
       state.profileScreenLoading=['dietas','alertas','treinos'].includes(state.profileScreen);
       renderProfileDetail(container,state);
       try{
-        if(state.profileScreen==='treinos')state.trainingModule=await import('../treino/index.js?v=2026-12-02-categorias-v1');
+        if(state.profileScreen==='treinos')state.trainingModule=await import('../treino/index.js?v=2026-12-02-treino-modal-v1');
         else if(state.profileScreenLoading)await loadSelectedProfileScreen(state,shortcutProfile,state.profileScreen);
       }catch(error){state.notice={type:'error',text:error.message||'Não foi possível abrir esta seção.'};}
       if(state.disposed)return;

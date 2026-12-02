@@ -8473,7 +8473,7 @@
                 event?.preventDefault();
                 event?.stopPropagation();
                 try {
-                    const mod = await import('./features/treino/homeTrainingQuick.js?v=2026-10-14-readonly-v2');
+                    const mod = await import('./features/treino/homeTrainingQuick.js?v=2026-12-02-home-css-v1');
                     await mod.openHomeTrainingQuick({ launchSaude: (intent) => this.openSaudeAt(intent) });
                 } catch (err) {
                     console.error(err);
@@ -9047,7 +9047,7 @@
                 }
                 if (appId === 'saude') {
                     try {
-                        const mod = await import('./features/saude/index.js?v=2026-12-02-treino-categorias-v1');
+                        const mod = await import('./features/saude/index.js?v=2026-12-02-treino-modal-v1');
                         const intent = this._saudeOpenIntent;
                         this._saudeOpenIntent = null;
                         await mod.renderSaudeContent(contentEl, { intent });
