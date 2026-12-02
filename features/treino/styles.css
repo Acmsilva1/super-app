@@ -208,6 +208,19 @@ html[data-theme] #window-saude .training-prototype .training-exercise-number {
   color: var(--training-green);
   font-size: .75rem;
 }
+html[data-theme] #window-saude .training-prototype .training-exercise-text { display: flex; flex-direction: column; align-items: flex-start; gap: .25rem; min-width: 0; }
+html[data-theme] #window-saude .training-prototype .training-category-pill {
+  display: inline-block;
+  padding: .1rem .55rem;
+  border-radius: 999px;
+  background: #e8f3ee;
+  color: var(--training-green);
+  font-size: .72rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+html[data-theme] #window-saude .training-prototype .training-move { display: inline-flex; gap: .35rem; }
+html[data-theme] #window-saude .training-prototype .training-move .saude-btn { min-width: 2.75rem; min-height: 2.75rem; padding: .4rem .6rem; }
 html[data-theme] #window-saude .training-prototype :is(.training-open, .saude-btn, input, select):focus-visible { outline: 3px solid #3f9f82; outline-offset: 2px; }
 html[data-theme] #window-saude .training-prototype .training-error { border-color: #edb5b5; color: #9f2c2c; }
 @media (max-width: 700px) {

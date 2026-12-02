@@ -66,3 +66,52 @@ it('nomeia ABC e mantém exercícios em suas divisões; semanal não oferece ren
  await submit('exercise',{nome:'Caminhada'});
  await click('group','dia-6');expect(root.innerHTML).not.toContain('<strong>Caminhada</strong>');
 });
+const names=()=>readTrainings(profile)[0].grupos[0].exercicios.map(item=>item.nome);
+async function openWorkoutWith(list){
+ mountTrainingPrototype(root,{profile,confirm:async()=>true});
+ await click('new');await submit('workout',{nome:'Costas',tipo:'full_body'});
+ await click('open',readTrainings(profile)[0].id);
+ for(const [nome,categoria] of list)await submit('exercise',{nome,categoria});
+}
+it('mover exercício para cima/baixo atualiza a numeração e persiste a nova ordem',async()=>{
+ await openWorkoutWith([['Remada',''],['Puxada',''],['Rosca','']]);
+ const id=readTrainings(profile)[0].grupos[0].exercicios[2].id;
+ await click('move-up',id);expect(names()).toEqual(['Remada','Rosca','Puxada']);
+ await click('move-up',id);expect(names()).toEqual(['Rosca','Remada','Puxada']);
+ await click('move-up',id);expect(names()).toEqual(['Rosca','Remada','Puxada']);
+ await click('move-down',id);expect(names()).toEqual(['Remada','Rosca','Puxada']);
+ expect(root.innerHTML.indexOf('<strong>Remada</strong>')).toBeLessThan(root.innerHTML.indexOf('<strong>Rosca</strong>'));
+ expect(root.innerHTML).toContain('Mover Remada para cima, posição 1 de 3');
+ expect(root.innerHTML).toMatch(/data-training-action="move-up"[^>]*data-boundary="1"/);
+});
+it('mover é otimista: a lista muda antes de salvar e volta atrás se o salvamento falhar',async()=>{
+ await openWorkoutWith([['A',''],['B','']]);
+ const real=storage.setItem;
+ storage.setItem=()=>{throw new Error('falhou');};
+ const id=readTrainings(profile)[0].grupos[0].exercicios[1].id;
+ await click('move-up',id);
+ expect(names()).toEqual(['A','B']);expect(root.innerHTML).toContain('falhou');
+ expect(root.innerHTML.indexOf('<strong>A</strong>')).toBeLessThan(root.innerHTML.indexOf('<strong>B</strong>'));
+ storage.setItem=real;
+});
+it('categoria é opcional, aparece como selo, pode ser trocada e removida',async()=>{
+ await openWorkoutWith([['Supino','peito'],['Esteira','']]);
+ expect(readTrainings(profile)[0].grupos[0].exercicios[1]).not.toHaveProperty('categoria');
+ expect(root.innerHTML).toContain('<span class="training-category-pill">Peito</span>');
+ expect(root.innerHTML.match(/<span class="training-category-pill">/g)).toHaveLength(1);
+ for(const label of ['Peito','Costas','Ombros','Trapézio','Bíceps','Tríceps','Antebraço','Quadríceps','Posterior de coxa','Glúteos','Adutores / Abdutores','Panturrilha','Abdômen / Core','Cárdio / Funcional'])expect(root.innerHTML).toContain(`>${label}</option>`);
+ const id=readTrainings(profile)[0].grupos[0].exercicios[0].id;
+ await click('edit-exercise',id);expect(root.innerHTML).toContain('<option value="peito" selected>');
+ await submit('exercise',{nome:'Supino',categoria:'triceps'});
+ expect(readTrainings(profile)[0].grupos[0].exercicios[0]).toMatchObject({nome:'Supino',categoria:'triceps'});
+ await click('edit-exercise',id);await submit('exercise',{nome:'Supino',categoria:''});
+ expect(readTrainings(profile)[0].grupos[0].exercicios[0]).not.toHaveProperty('categoria');
+ await click('edit-exercise',id);await submit('exercise',{nome:'Supino',categoria:'inventada'});
+ expect(root.innerHTML).toContain('Categoria do exercício inválida');
+});
+it('mover preserva a categoria dos exercícios; treinos antigos sem categoria continuam abrindo',async()=>{
+ await openWorkoutWith([['A','costas'],['B','']]);
+ const id=readTrainings(profile)[0].grupos[0].exercicios[1].id;
+ await click('move-up',id);
+ expect(readTrainings(profile)[0].grupos[0].exercicios.map(item=>item.categoria)).toEqual([undefined,'costas']);
+});

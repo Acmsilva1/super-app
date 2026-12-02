@@ -1,5 +1,6 @@
 import {TRAINING_TYPES,trainingDraft,updateTraining,readTrainings} from './localStore.js';
 import {createTrainingRepository,isLocalTrainingStorageMode} from './repository.js';
+import {TRAINING_CATEGORIES,trainingCategoryName,normalizeTrainingCategory,moveExercise,lostCategories} from './categories.js';
 import {showAppConfirmation} from '../../lib/uiConfirmation.js';
 const escape=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#039;');
 const TYPE_ICONS={full_body:'fa-dumbbell',abc:'fa-layer-group',semanal:'fa-calendar-week'};
@@ -10,27 +11,34 @@ function ensureTrainingStyles(){
  if(document.querySelector('link[data-training-styles]'))return;
  const link=document.createElement('link');
  link.rel='stylesheet';
- link.href=new URL('./styles.css?v=2026-11-27',import.meta.url).href;
+ link.href=new URL('./styles.css?v=2026-12-02-categorias',import.meta.url).href;
  link.dataset.trainingStyles='';
  document.head.appendChild(link);
 }
 export function mountTrainingPrototype(root,{profile,confirm}){
  ensureTrainingStyles();
  const local=isLocalTrainingStorageMode(),repository=createTrainingRepository(profile);
- let rows=[],selected=null,groupId=null,editor=null,exerciseEditor=null,error='',disposed=false,busy=false,loading=!local,loadFailed=false;
+ let rows=[],selected=null,groupId=null,editor=null,exerciseEditor=null,error='',notice='',focusMove=null,disposed=false,busy=false,loading=!local,loadFailed=false;
  if(local)try{rows=readTrainings(profile);}catch{error='Não foi possível carregar os treinos locais. Verifique o armazenamento do navegador.';loadFailed=true;}
  const workout=()=>rows.find(row=>row.id===selected);
  const group=()=>workout()?.grupos.find(item=>item.id===groupId);
  const button=(action,label,extra='')=>`<button type="button" class="saude-btn" data-training-action="${action}" ${extra}>${label}</button>`;
- const commit=async next=>{
+ const commit=async(next,{optimistic=false}={})=>{
+  const before=rows;notice='';
+  const removed=rows.find(row=>!next.some(item=>item.id===row.id));
+  const changed=next.find(row=>JSON.stringify(row)!==JSON.stringify(rows.find(item=>item.id===row.id)));
+  if(optimistic)rows=next;
   busy=true;paint();
   try{
-   const removed=rows.find(row=>!next.some(item=>item.id===row.id));
-   const changed=next.find(row=>JSON.stringify(row)!==JSON.stringify(rows.find(item=>item.id===row.id)));
    if(removed)await repository.remove(removed);
-   if(changed){const saved=await repository.save(changed,rows.find(item=>item.id===changed.id));next=next.map(row=>row.id===changed.id?saved:row);}
+   if(changed){
+    const saved=await repository.save(changed,before.find(item=>item.id===changed.id));
+    if(lostCategories(changed,saved))notice='Categoria ainda não habilitada no banco: aplique a migration 20261202_add_categoria_exercicios_treino.sql para guardá-la.';
+    next=next.map(row=>row.id===changed.id?saved:row);
+   }
    if(disposed)return;rows=next;error='';
-  }finally{busy=false;}
+  }catch(cause){if(optimistic)rows=before;throw cause;}
+  finally{busy=false;}
  };
  const persistWorkout=next=>commit(rows.map(row=>row.id===next.id?next:row));
  function paint(){
@@ -48,17 +56,23 @@ export function mountTrainingPrototype(root,{profile,confirm}){
    <p class="training-note training-card">${local?'Modo local · ':''}${escape(profile.nome)}${local?' · salvo neste navegador.':''}</p>
    ${loading?'<p class="training-card" role="status">Carregando treinos…</p>':''}
    ${busy?'<p class="training-card" role="status">Salvando treino…</p>':''}
+   ${notice?`<p class="training-note training-card" role="status">${escape(notice)}</p>`:''}
    ${error?`<div class="training-error training-card" role="alert">${escape(error)} ${button('reload','Atualizar treinos')}</div>`:''}
    ${loading||loadFailed?'':active?`${button('back','← Meus treinos')}<section class="training-card"><div class="training-hero-heading"><span class="training-type-icon" aria-hidden="true"><i class="fas ${TYPE_ICONS[active.tipo]}"></i></span><div><h3>${escape(active.nome)}</h3><span class="training-type-badge">${TRAINING_TYPES[active.tipo]}</span></div>${button('edit','Editar treino',`data-id="${escape(active.id)}"`)}</div>
     ${active.tipo!=='full_body'?`<div class="training-tabs" aria-label="Divisões do treino">${active.grupos.map(item=>`<button type="button" class="saude-btn" data-training-action="group" data-id="${escape(item.id)}" aria-pressed="${item.id===groupId}">${escape(active.tipo==='abc'?`${item.id} · ${item.nome}`:item.nome)}</button>`).join('')}</div>`:''}
     <h3>${escape(current.nome)}</h3>
     ${active.tipo==='abc'?`<form class="training-form" data-training-form="group"><label>Nome do treino ${current.id}<input name="nome" maxlength="80" required value="${escape(current.nome)}"></label><div><button type="submit" class="saude-btn">Salvar nome</button></div></form>`:''}
-    ${current.exercicios.length?current.exercicios.map((item,index)=>`<div class="training-exercise"><div class="training-exercise-name"><span class="training-exercise-number" aria-hidden="true">${index+1}</span><strong>${escape(item.nome)}</strong></div><div class="training-actions">${button('edit-exercise','Editar',`data-id="${escape(item.id)}"`)}${button('delete-exercise','Excluir',`data-id="${escape(item.id)}"`)}</div></div>`).join(''):'<p>Nenhum exercício adicionado nesta lista.</p>'}
-    <form class="training-form" data-training-form="exercise"><label>${exerciseEditor?'Editar exercício':'Adicionar exercício'}<input name="nome" maxlength="120" required placeholder="Nome do exercício" value="${escape(current.exercicios.find(item=>item.id===exerciseEditor)?.nome||'')}"></label><div class="training-actions"><button class="saude-btn" type="submit">${exerciseEditor?'Salvar exercício':'Adicionar exercício'}</button>${exerciseEditor?button('cancel-exercise','Cancelar'):''}</div></form></section>`:
+    ${current.exercicios.length?current.exercicios.map((item,index)=>`<div class="training-exercise"><div class="training-exercise-name"><span class="training-exercise-number" aria-hidden="true">${index+1}</span><div class="training-exercise-text"><strong>${escape(item.nome)}</strong>${trainingCategoryName(item.categoria)?`<span class="training-category-pill">${escape(trainingCategoryName(item.categoria))}</span>`:''}</div></div><div class="training-actions"><span class="training-move" role="group" aria-label="Mover ${escape(item.nome)}">${button('move-up','<i class="fas fa-arrow-up" aria-hidden="true"></i>',`data-id="${escape(item.id)}" aria-label="Mover ${escape(item.nome)} para cima, posição ${index+1} de ${current.exercicios.length}" title="Mover para cima" ${index===0?'data-boundary="1"':''}`)}${button('move-down','<i class="fas fa-arrow-down" aria-hidden="true"></i>',`data-id="${escape(item.id)}" aria-label="Mover ${escape(item.nome)} para baixo, posição ${index+1} de ${current.exercicios.length}" title="Mover para baixo" ${index===current.exercicios.length-1?'data-boundary="1"':''}`)}</span>${button('edit-exercise','Editar',`data-id="${escape(item.id)}"`)}${button('delete-exercise','Excluir',`data-id="${escape(item.id)}"`)}</div></div>`).join(''):'<p>Nenhum exercício adicionado nesta lista.</p>'}
+    <form class="training-form" data-training-form="exercise"><label>${exerciseEditor?'Editar exercício':'Adicionar exercício'}<input name="nome" maxlength="120" required placeholder="Nome do exercício" value="${escape(current.exercicios.find(item=>item.id===exerciseEditor)?.nome||'')}"></label><label>Categoria (grupo muscular)<select name="categoria" aria-label="Categoria do exercício"><option value="">Sem categoria</option>${TRAINING_CATEGORIES.map(item=>`<option value="${item.id}"${item.id===current.exercicios.find(x=>x.id===exerciseEditor)?.categoria?' selected':''}>${escape(item.nome)}</option>`).join('')}</select></label><div class="training-actions"><button class="saude-btn" type="submit">${exerciseEditor?'Salvar exercício':'Adicionar exercício'}</button>${exerciseEditor?button('cancel-exercise','Cancelar'):''}</div></form></section>`:
     `<section class="training-card training-hero"><div class="training-hero-heading"><span class="training-type-icon" aria-hidden="true"><i class="fas fa-dumbbell"></i></span><div><h3>Meus treinos</h3><p>Organize seus exercícios do seu jeito.</p></div>${button('new','Novo treino')}</div><div class="training-summary"><span><strong>${rows.length}</strong>${rows.length===1?'treino':'treinos'}</span><span><strong>${rows.reduce((sum,row)=>sum+exerciseCount(row),0)}</strong>exercícios</span></div></section>${rows.length?`<div class="training-grid">${rows.map(cardHtml).join('')}</div>`:'<section class="training-card training-empty"><span class="training-type-icon" aria-hidden="true"><i class="fas fa-dumbbell"></i></span><h3>Seu primeiro treino começa aqui</h3><p>Crie seu treino e adicione os exercícios no seu ritmo.</p></section>'}`}
    ${editor?`<section class="training-card"><h3>${editor.id?'Editar treino':'Novo treino'}</h3><form class="training-form" data-training-form="workout"><label>Nome do treino<input name="nome" maxlength="80" required value="${escape(editor.nome)}" placeholder="Ex.: Meu treino"></label><label>Organização<select name="tipo" aria-label="Organização">${Object.entries(TRAINING_TYPES).map(([id,label])=>`<option value="${id}"${id===editor.tipo?' selected':''}>${label}</option>`).join('')}</select></label>${editor.id?'<p class="training-note">Ao mudar a organização, os exercícios são mantidos na primeira lista.</p>':''}<div class="training-actions"><button type="submit" class="saude-btn">Salvar treino</button>${button('cancel','Cancelar')}</div></form></section>`:''}
   </div>`;
-  root.querySelectorAll?.('button,input,select').forEach(control=>{control.disabled=busy||loading||(loadFailed&&control.dataset.trainingAction!=='reload');});
+  root.querySelectorAll?.('button,input,select').forEach(control=>{control.disabled=busy||loading||(loadFailed&&control.dataset.trainingAction!=='reload')||control.dataset.boundary==='1';});
+  if(focusMove&&!busy){
+   const {id,action}=focusMove,find=name=>root.querySelector?.(`[data-training-action="${name}"][data-id="${id}"]`);
+   const target=[find(action),find(action==='move-up'?'move-down':'move-up')].find(item=>item&&!item.disabled);
+   focusMove=null;target?.focus?.();
+  }
  }
  async function onClick(event){
   const control=event.target.closest('[data-training-action]');if(!control||!root.contains(control))return;
@@ -72,6 +86,13 @@ export function mountTrainingPrototype(root,{profile,confirm}){
    if(action==='open'){selected=id;groupId=workout().grupos[0].id;editor=null;exerciseEditor=null;}
    if(action==='back'){selected=null;editor=null;exerciseEditor=null;}
    if(action==='group'){groupId=id;exerciseEditor=null;}
+   if(action==='move-up'||action==='move-down'){
+    const row=workout(),target=group(),items=moveExercise(target.exercicios,id,action==='move-up'?-1:1);
+    if(items!==target.exercicios){
+     focusMove={id,action};
+     await commit(rows.map(item=>item.id===row.id?{...row,grupos:row.grupos.map(g=>g.id===target.id?{...g,exercicios:items}:g)}:item),{optimistic:true});
+    }
+   }
    if(action==='edit-exercise')exerciseEditor=id;
    if(action==='cancel-exercise')exerciseEditor=null;
    if(action==='delete'){
@@ -107,7 +128,8 @@ export function mountTrainingPrototype(root,{profile,confirm}){
      if(row.tipo!=='abc')throw new Error('Os dias da semana possuem nomes fixos.');
      await persistWorkout({...row,grupos:row.grupos.map(g=>g.id===target.id?{...g,nome}:g)});showAppConfirmation('Nome salvo.');
     }else{
-     const items=exerciseEditor?target.exercicios.map(item=>item.id===exerciseEditor?{...item,nome}:item):[...target.exercicios,{id:crypto.randomUUID(),nome}];
+     const categoria=normalizeTrainingCategory(values.get('categoria')),withCategory=item=>{const {categoria:_old,...rest}=item;return categoria?{...rest,categoria}:rest;};
+     const items=exerciseEditor?target.exercicios.map(item=>item.id===exerciseEditor?withCategory({...item,nome}):item):[...target.exercicios,withCategory({id:crypto.randomUUID(),nome})];
      await persistWorkout({...row,grupos:row.grupos.map(g=>g.id===target.id?{...g,exercicios:items}:g)});exerciseEditor=null;showAppConfirmation('Exercício salvo.');
     }
    }
@@ -116,7 +138,7 @@ export function mountTrainingPrototype(root,{profile,confirm}){
  }
  async function reload(){
   loading=true;paint();
-  try{const loaded=await repository.load();if(disposed)return;rows=loaded;loadFailed=false;error='';selected=null;editor=null;exerciseEditor=null;}
+  try{const loaded=await repository.load();if(disposed)return;rows=loaded;loadFailed=false;error='';notice='';selected=null;editor=null;exerciseEditor=null;}
   catch(cause){error=cause.message||'Não foi possível carregar os treinos.';loadFailed=true;}
   finally{loading=false;paint();}
  }

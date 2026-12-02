@@ -27,3 +27,21 @@ it('dias fixos e estrutura das divisões são validados na API',()=>{
  expect(()=>validateTrainingPayload(row)).toThrow('Nome da divisão inválido');
  expect(()=>validateTrainingPayload({id,...trainingDraft('Treino','abc'),grupos:[]})).toThrow('divisões');
 });
+it('categoria do exercício é opcional e só aceita grupos conhecidos',()=>{
+ const row={id,...trainingDraft('Treino','full_body')};
+ const ex=extra=>({id:'00000000-0000-4000-8000-000000000021',nome:'Supino',...extra});
+ row.grupos[0].exercicios=[ex({categoria:'peito'})];
+ expect(validateTrainingPayload(row).grupos[0].exercicios[0]).toEqual(ex({categoria:'peito'}));
+ row.grupos[0].exercicios=[ex({categoria:''})];
+ expect(validateTrainingPayload(row).grupos[0].exercicios[0]).toEqual(ex());
+ row.grupos[0].exercicios=[ex()];
+ expect(validateTrainingPayload(row).grupos[0].exercicios[0]).not.toHaveProperty('categoria');
+ row.grupos[0].exercicios=[ex({categoria:'drop table'})];
+ expect(()=>validateTrainingPayload(row)).toThrow('Categoria');
+});
+it('categoria inválida devolve 400 sem chamar o banco',async()=>{
+ const res=response(),rpc=vi.fn(),row={id,...trainingDraft('Treino','full_body')};
+ row.grupos[0].exercicios=[{id:'00000000-0000-4000-8000-000000000021',nome:'X',categoria:'nope'}];
+ await saudeTreinosHandler({method:'POST',query:{profile_id:'1'},body:row},res,{auth,resolveOwner:async()=>({userId:'owner'}),client:{rpc}});
+ expect(res.code).toBe(400);expect(rpc).not.toHaveBeenCalled();
+});
