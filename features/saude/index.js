@@ -20,6 +20,7 @@ import {
   saveLocalWaterGoal,
   updateLocalWaterProgress,
 } from './service/consumoAguaLocalService.js';
+import { renderDailyWaterHistory } from './service/consumoAguaHistory.js';
 import {
   ensureWaterDropMotion,
   refreshWaterVictoryPresentation,
@@ -1755,11 +1756,6 @@ async function loadProfiles(container, state) {
   }
 }
 
-function formatWaterDate(value) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ''))) return String(value || '');
-  return new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo' }).format(new Date(`${value}T12:00:00-03:00`));
-}
-
 function renderWaterModal(state) {
   if (state.waterModal === 'config') {
     return `<div class="saude-modal-backdrop" data-water-modal-backdrop role="presentation">
@@ -1779,9 +1775,7 @@ function renderWaterModal(state) {
   const checks = WATER_AMOUNTS_ML.map(amount => `<button type="button" class="saude-water-amount" data-saude-action="add-water-ml" data-water-amount="${amount}" aria-label="Registrar ${waterAmountLabel(amount)}" ${state.waterDoseSyncing ? 'disabled' : ''}><svg viewBox="0 0 48 60" aria-hidden="true"><path d="M24 2C20 12 4 26 4 38a20 20 0 0 0 40 0C44 26 28 12 24 2Z" fill="#22d3ee" stroke="#0891b2" stroke-width="2"/></svg><strong>${waterAmountLabel(amount)}</strong></button>`).join('');
   const complete = state.waterToday.realizado_ml >= state.waterToday.meta_ml;
   const trackerTitle = escapeHtml(waterTrackerDisplayName(state));
-  const history = state.waterHistory.length
-    ? `<div class="saude-table-wrap">${state.waterHistory.map((row) => `<div class="saude-water-log"><time datetime="${escapeHtml(row.data)}">${escapeHtml(formatWaterDate(row.data))}</time><span>Meta: <strong>${row.meta_ml} ml</strong></span><span>Realizado: <strong>${row.realizado_ml} ml</strong></span></div>`).join('')}</div>`
-    : '<div class="saude-empty"><i class="fas fa-clock-rotate-left"></i><p>O primeiro registro aparecerá aqui após a virada do dia.</p></div>';
+  const history = renderDailyWaterHistory(state.waterHistory);
   return `<div class="saude-modal-backdrop" data-water-modal-backdrop role="presentation">
     <section class="saude-water-modal${complete ? ' is-complete' : ''}" role="dialog" aria-modal="true" aria-labelledby="water-tracker-title">
       <div class="saude-water-modal__header"><div><h3 id="water-tracker-title">${trackerTitle}</h3><p>${escapeHtml(state.waterConfig.nome)} · meta diária</p><p data-water-modal-status>${complete ? 'Meta do dia concluída! 💧' : `${state.waterToday.realizado_ml} de ${state.waterToday.meta_ml} ml hoje`}</p></div><button type="button" class="saude-icon-btn" data-saude-action="close-water-modal" aria-label="Fechar"><i class="fas fa-xmark"></i></button></div>

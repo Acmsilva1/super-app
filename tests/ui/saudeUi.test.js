@@ -158,6 +158,7 @@ describe('UI mobile do módulo Saúde', () => {
 
     expect(modalSource).toContain('saude-water-amounts');
     expect(modalSource).toContain('Histórico diário');
+    expect(modalSource).toContain('renderDailyWaterHistory(state.waterHistory)');
     expect(modalSource.indexOf('saude-water-amounts')).toBeLessThan(modalSource.indexOf('Histórico diário'));
     expect(source).toContain('class="saude-bank-water__open" data-saude-action="open-water-tracker"');
     expect(source).not.toContain('function renderWater(container, state)');
