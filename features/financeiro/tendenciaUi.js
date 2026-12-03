@@ -76,6 +76,8 @@ export async function renderFinanceTrend(host, { currentData, year, onYearChange
     const values = rows.filter(r => r.hasData).flatMap(r => [r.receita, r.despesa]);
     const min = Math.min(0, ...values), max = Math.max(1, ...values) * 1.15;
     const x = i => 38 + i * 64, y = value => 205 - (value - min) / (max - min) * 158;
+    const monthTooltips = rows.map((r, i) => !r.hasData ? ''
+      : `${months[i]} · Receitas: ${money(r.receita)} · Despesas totais: ${money(r.despesa)} · Saldo: ${money(r.receita - r.despesa)}`);
     const path = key => {
       let connected = false;
       return rows.map((r, i) => {
@@ -90,7 +92,7 @@ export async function renderFinanceTrend(host, { currentData, year, onYearChange
         `<path class="fin-trend-line" stroke="${color}" d="${path(key)}"/>` + rows.map((r, i) => !r.hasData ? '' :
           `<circle class="fin-trend-point" stroke="${color}" cx="${x(i)}" cy="${y(r[key])}" r="4.5"/><text class="fin-trend-label" x="${x(i)}" y="${y(r[key]) + offset}">${label(r[key])}</text>`).join('')).join('')}
       ${months.map((mes, i) => `<text class="fin-trend-date" x="${x(i)}" y="239">${mes}${selected === currentYear && i === currentMonth - 1 ? '*' : ''}</text>`).join('')}
-      ${rows.map((r, i) => !r.hasData ? '' : `<rect data-month="${i}" x="${x(i) - 28}" y="20" width="56" height="220" fill="transparent" tabindex="0" role="button" aria-label="Valores de ${months[i]}"/>`).join('')}</svg>`;
+      ${rows.map((r, i) => !r.hasData ? '' : `<rect data-month="${i}" x="${x(i) - 28}" y="20" width="56" height="220" fill="transparent" tabindex="0" role="button" aria-label="${monthTooltips[i]}" title="${monthTooltips[i]}"/>`).join('')}</svg>`;
     const show = index => {
       const r = rows[index];
       detail.textContent = `${months[index]}: receita ${money(r.receita)} · despesas ${money(r.despesa)} · sobra ${money(r.receita - r.despesa)}`;
@@ -101,7 +103,7 @@ export async function renderFinanceTrend(host, { currentData, year, onYearChange
         if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); show(Number(node.dataset.month)); }
       });
     });
-    detail.textContent = 'Toque em um mês para ver os valores.';
+    detail.textContent = 'Toque ou passe o mouse sobre um mês para ver os valores.';
     note.textContent = 'Despesas = fixas + extrato diário. Meses sem registros ficam sem pontos.' +
       (selected === currentYear ? ' Mês atual parcial (*).' : '');
   }

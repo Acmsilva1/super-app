@@ -4,7 +4,7 @@ import { CARRO_JULIANA_PARCELAS } from '../data/carroJulianaParcelas.js';
 export const CARNES_PARA_ALERTA = [
   {
     id: 'carro-juliana',
-    titulo: 'Carro Juliana',
+    titulo: 'Financiamento de veículo',
     banco: 'Bradesco Financiamento',
     contrato: '0001 42.5.029738-4',
     parcelas: CARRO_JULIANA_PARCELAS,

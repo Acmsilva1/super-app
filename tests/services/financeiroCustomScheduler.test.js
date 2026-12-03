@@ -125,7 +125,7 @@ it('Carnê entra como linha do alerta financeiro de D-3 até pagar', async () =>
   expect((await runFinanceiroDailySummary(new Date('2026-11-16T16:12:00Z'))).attempted).toBe(1);
   const onD3 = JSON.parse(fetch.mock.calls[0][1].body);
   expect(onD3.event_type).toBe('financeiro.daily_summary');
-  expect(onD3.message).toMatch(/Carnê · Carro Juliana/);
+  expect(onD3.message).toMatch(/Carnê · Financiamento de veículo/);
   expect(onD3.message).toMatch(/Faltam 3 dias/);
 
   fetch.mockClear();

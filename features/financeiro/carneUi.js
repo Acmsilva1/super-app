@@ -26,7 +26,7 @@ const money = (value) => Number(value).toLocaleString('pt-BR', { style: 'currenc
 const CARNES = [
   {
     id: 'carro-juliana',
-    titulo: 'Carro Juliana',
+    titulo: 'Financiamento de veículo',
     banco: 'Bradesco Financiamento',
     contrato: '0001 42.5.029738-4',
     fonte: 'pdf',
