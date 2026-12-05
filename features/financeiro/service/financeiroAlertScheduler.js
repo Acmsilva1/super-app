@@ -24,6 +24,19 @@ function money(value) {
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(value) || 0);
 }
 
+const FINANCIAL_TIPS = [
+  'Antes de uma compra não essencial, compare o valor com sua meta de poupança.',
+  'Revise o total do débito/Pix durante o dia para evitar surpresas no fechamento.',
+  'Confira os vencimentos no início do mês para se antecipar às despesas fixas.',
+  'Separar o valor da meta assim que possível deixa o restante do mês mais previsível.',
+  'Antes de assumir outra parcela, confira quanto das despesas fixas ainda está pendente.',
+];
+function financialTip(date, time) {
+  const seed = date + ':' + time;
+  const index = [...seed].reduce((sum, character) => sum + character.charCodeAt(0), 0) % FINANCIAL_TIPS.length;
+  return '\u{1F4A1} Dica do bot: ' + FINANCIAL_TIPS[index];
+}
+
 async function readConfig(deadline) {
   const ownerId = String(process.env.SAUDE_ALERTS_OWNER_USER_ID || '').trim();
   if (process.env.SAUDE_ALERTS_ENABLED !== 'true' || !ownerId) return null;
@@ -57,7 +70,7 @@ async function sendDailySummary(config, date, slot, message, title = null) {
   return false;
 }
 
-async function loadSummary(config, date, slot) {
+async function loadSummary(config, date, slot, asOf = new Date()) {
   const client = config.client;
   const sum = (rows, key) => rows.reduce((total, row) => total + (Number(row[key]) || 0), 0);
   if (slot === 'debitos-pix-13h' || slot === 'debitos-pix-20h') {
@@ -67,6 +80,7 @@ async function loadSummary(config, date, slot) {
       const result = await client.from('tb_financas')
         .select('id,valor,metodo_pagamento,data_lancamento,created_at,tipo').eq('user_id',config.ownerId)
         .or(`data_lancamento.eq.${date},and(data_lancamento.is.null,created_at.gte.${dayStart},created_at.lt.${dayEnd})`)
+        .lte('created_at', asOf.toISOString())
         .order('id').range(page*1000,page*1000+999);
       if (result.error) throw new Error(`financeiro_alerts_data_${result.error.code || 'unavailable'}`);
       data.push(...(result.data || []));
@@ -76,7 +90,7 @@ async function loadSummary(config, date, slot) {
     const total = (data || []).filter((row) => String(row.tipo || 'despesa').toLowerCase() !== 'receita'
       && /debito|pix/i.test(String(row.metodo_pagamento || '')))
       .reduce((amount, row) => amount + (Number(row.valor) || 0), 0);
-    return `💳 Gastos de hoje com débito/Pix: ${money(total)}`;
+    return '💳 Gastos de hoje com débito/Pix até ' + saoPauloClock(asOf).time + ': ' + money(total);
   }
 
   const month = date.slice(0, 7);
@@ -134,16 +148,17 @@ export async function runFinanceiroDailySummary(now = new Date(), {deadline = Da
       summary = await loadSectionSummary(config, occurrence.date, 'carne');
       if (!summary) continue;
     } else if (row.tipo !== 'mensagem') {
-      summary = await loadSectionSummary(config, occurrence.date, row.tipo);
+      summary = await loadSectionSummary(config, occurrence.date, row.tipo, now);
     }
     const introduction = row.horarios == null ? row.mensagem
       : `${FINANCIAL_ALERT_INTROS[row.tipo] || ''}\nResumo · ${FINANCIAL_ALERT_SECTIONS[row.tipo] || row.nome}`.trim();
     // Carnê: a partir de D-3 vira linha extra do alerta financeiro (mesmo canal), até marcar pago.
     let message = [introduction, summary].filter(Boolean).join('\n\n');
-    if (row.tipo !== 'carne') {
+    if (row.tipo !== 'carne' && row.tipo !== 'geral') {
       const carneLine = await loadSectionSummary(config, occurrence.date, 'carne');
       if (carneLine) message = [message, carneLine].filter(Boolean).join('\n\n');
     }
+    if (row.tipo === 'geral') message = [message, financialTip(occurrence.date, occurrence.time)].filter(Boolean).join('\n\n');
     sent+=Number(await sendDailySummary(config,occurrence.date,slot,message,row.nome));processed++;
     }
   }
@@ -172,8 +187,8 @@ async function loadMonthlySummary(config,date) {
   return `Receitas do mês: ${money(income)}\nDespesas (fixas + extrato): ${money(expenses)}\nSaldo: ${money(income-expenses)}`;
 }
 
-export async function loadSectionSummary(config,date,type) {
-  if (type === 'diario') return loadSummary(config,date,'debitos-pix-20h');
+export async function loadSectionSummary(config,date,type,asOf = new Date()) {
+  if (type === 'diario') return loadSummary(config,date,'debitos-pix-20h',asOf);
   if (type === 'fixas') return loadSummary(config,date,'despesas-fixas-21h');
   if (type === 'mensal') return loadMonthlySummary(config,date);
   if (type === 'receitas') {
@@ -205,9 +220,8 @@ export async function loadSectionSummary(config,date,type) {
     return buildCarneAlertMessage(pagoRows, date);
   }
   if (type === 'geral') {
-    const parts = await Promise.all([loadMonthlySummary(config,date),
-      ...['diario','fixas','poupanca','simulador'].map(section => loadSectionSummary(config,date,section))]);
-    return ['📊 Resumo geral do Financeiro',...parts].join('\n\n');
+    const parts = await Promise.all(['diario','fixas','poupanca'].map(section => loadSectionSummary(config,date,section,asOf)));
+    return ['📊 Resumo financeiro geral',...parts].join('\n\n');
   }
   throw new Error('financeiro_alerts_type_invalid');
 }

@@ -8,7 +8,7 @@ export const FINANCIAL_ALERT_SECTIONS = {
   carne: 'Carnê / boleto',
 };
 export const FINANCIAL_ALERT_INTROS = {
-  geral: 'Sua visão financeira completa, em um só resumo.',
+  geral: 'Despesas fixas, débito/Pix e poupança, com uma dica prática do bot.',
   diario: 'Confira os gastos do dia e acompanhe suas movimentações.',
   fixas: 'Mantenha suas contas em dia: veja o que foi pago e o que está pendente.',
   receitas: 'Acompanhe as entradas do mês e a evolução das suas receitas.',
@@ -17,7 +17,7 @@ export const FINANCIAL_ALERT_INTROS = {
   carne: 'Lembrete do próximo boleto do carnê.',
 };
 export const FINANCIAL_ALERT_DESCRIPTIONS = {
-  geral: 'Receitas, despesas e saldo do mês, gastos de hoje com débito/Pix, despesas fixas, poupança e metas do simulador. Inclui carnê a partir de D-3 até pagar.',
+  geral: 'Despesas fixas do mês, gastos de hoje com débito/Pix acumulados até o envio e saldo da poupança. Cada envio inclui uma dica prática do bot.',
   diario: 'Gastos de hoje com débito/Pix. Inclui carnê a partir de D-3 até pagar.',
   fixas: 'Despesas fixas pagas e pendentes deste mês. Inclui carnê a partir de D-3 até pagar.',
   receitas: 'Total de receitas recebidas neste mês. Inclui carnê a partir de D-3 até pagar.',

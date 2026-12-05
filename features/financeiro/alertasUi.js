@@ -12,9 +12,9 @@ export async function renderFinanceAlerts(host) {
     <p class="fin-alerts-note">Acompanhe suas finanças. Escolha o módulo e os horários para receber o resumo automático.</p>
     <p data-notice role="status" aria-live="polite">Carregando alertas…</p><div data-new-editor></div><ul class="fin-alerts-list"></ul>
     <form hidden class="fin-alerts-form">
-      <label>O que você quer acompanhar?<select name="tipo" required><option value="">Selecione um módulo</option>${Object.entries(FINANCIAL_ALERT_SECTIONS).map(([value,label]) => `<option value="${value}">${value === 'geral' ? 'Geral · resumo de tudo' : label}</option>`).join('')}</select></label>
+      <label>O que você quer acompanhar?<select name="tipo" required><option value="">Selecione um módulo</option>${Object.entries(FINANCIAL_ALERT_SECTIONS).map(([value,label]) => `<option value="${value}">${value === 'geral' ? 'Geral · fixas, débito/Pix e poupança' : label}</option>`).join('')}</select></label>
       <div><span class="fin-alerts-label">Horários do dia</span><div data-times class="fin-alerts-times"></div><button class="fin-btn fin-btn--ghost" type="button" data-add-time>Adicionar horário</button></div>
-      <p class="fin-alerts-note">Todos os dias, no horário de Brasília. A partir de D-3 do próximo boleto em aberto, o carnê entra como linha extra no alerta financeiro (faltam X dias ou já passou Y), até marcar como pago. Geral reúne extrato, fixas, receitas, poupança e simulador.</p>
+      <p class="fin-alerts-note">Todos os dias, no horário de Brasília. A partir de D-3 do próximo boleto em aberto, o aviso do carnê entra nos outros alertas ativos (faltam X dias ou já passou Y), até marcar como pago. Geral reúne despesas fixas, débito/Pix acumulados até o horário, poupança e uma dica prática do bot.</p>
       <div class="fin-alerts-message"><strong>Mensagem padrão do bot</strong><p data-message-preview role="status" aria-live="polite"></p></div>
       <p data-preview role="status" aria-live="polite"></p>
       <label class="fin-alerts-active"><input type="checkbox" name="ativo" checked> Ativo</label>
