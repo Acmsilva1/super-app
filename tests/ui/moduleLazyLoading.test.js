@@ -1,9 +1,11 @@
+// @vitest-environment jsdom
 import {readFileSync} from 'node:fs';
+import {URL as NodeURL} from 'node:url';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 vi.mock('../../lib/uiConfirmation.js',()=>({showAppConfirmation:vi.fn()}));
 import {renderSaudeContent} from '../../features/saude/index.js';
 
-const html=readFileSync(new URL('../../index.html',import.meta.url),'utf8');
+const html=readFileSync(new NodeURL('../../index.html',import.meta.url),'utf8').replace(/\r\n?/g,'\n');
 function method(name,next){
   const start=html.search(new RegExp(`            (?:async )?${name}\\(`));
   const end=html.search(new RegExp(`            (?:async )?${next}\\(`));
@@ -66,9 +68,12 @@ it('Financeiro mostra a tela antes do resumo e não consulta gráfico ou alertas
   vi.stubGlobal('fetch',fetch);
   const opening=app.loadAppContent('financeiro',el);
   expect(app.renderFinanceiroContent).toHaveBeenCalledTimes(1);expect(el._financeScreenLoading).toBe(true);
-  expect(fetch.mock.calls.map(([url])=>new URL(url,'https://app.test').searchParams.get('secao')).sort()).toEqual(['data','poupanca']);
+  expect(fetch.mock.calls).toHaveLength(1);
+  expect(fetch.mock.calls[0][1]).toMatchObject({method:'POST'});
+  expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({acao:'materializar_despesas_fixas',mes_ano:'2026-10'});
   expect(app.financeSectionsForScreen('alertas')).toEqual([]);expect(app.financeSectionsForScreen('tendencia')).toEqual([]);
   pending.resolve();await opening;
+  expect(fetch.mock.calls.slice(1).map(([url])=>new URL(url,'https://app.test').searchParams.get('secao')).sort()).toEqual(['data','poupanca']);
   expect(el._financeScreenLoading).toBe(false);expect(app.renderFinanceiroContent).toHaveBeenCalledTimes(2);
 });
 

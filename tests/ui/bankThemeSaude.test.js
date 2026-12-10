@@ -18,7 +18,7 @@ describe('bank-theme — janela do Saúde', () => {
   });
 
   it('mantém o cabeçalho mobile e retorno pelos módulos sem botão de início redundante', () => {
-    expect(indexHtml).toMatch(/body\.view-apps > header\s*\{\s*position: sticky;\s*top: 0;/);
+    expect(indexHtml).toMatch(/body\.view-apps > \.site-header\s*\{\s*position: sticky;\s*top: 0;/);
     expect(indexHtml).not.toContain('id="headerHomeBtn"');
     expect(indexHtml).toContain('aria-label="Voltar para a tela inicial"');
     expect(indexHtml).not.toContain('syncShellForOpenModules');

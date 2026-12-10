@@ -16,7 +16,7 @@ RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 
 COPY --chown=node:node . .
 RUN chmod +x /app/scripts/docker-entrypoint.sh \
-  && node scripts/sync-app-version.cjs
+  && node scripts/sync-app-version.cjs --stamp-assets
 
 USER node
 EXPOSE 3000

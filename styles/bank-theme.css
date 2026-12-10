@@ -150,7 +150,8 @@ html[data-theme] .auth-consent,
 html[data-theme] .auth-privacy-note { color: var(--bk-muted); }
 
 /* ---------- Header (home) ---------- */
-html[data-theme] header {
+html[data-theme] .site-header,
+html[data-theme] header:where(.hero, .profile-admin-header, .privacy-dialog__header, .fin-trend-header, .fin-topbar, .saude-alert-panel__header, .home-training-picker > *) {
     background: var(--bk-surface);
     color: var(--bk-ink);
     border-bottom: 1px solid var(--bk-line);
@@ -159,8 +160,8 @@ html[data-theme] header {
     padding-top: max(0.55rem, env(safe-area-inset-top));
     padding-bottom: 0.55rem;
 }
-html[data-theme] header .header-content { gap: 0.75rem; }
-html[data-theme] header .logo-icon {
+html[data-theme] .site-header .header-content { gap: 0.75rem; }
+html[data-theme] .site-header .logo-icon {
     width: 2.25rem;
     height: 2.25rem;
     border-radius: 0.5rem;
@@ -169,7 +170,7 @@ html[data-theme] header .logo-icon {
     color: var(--bk-primary-ink);
     font-size: 1rem;
 }
-html[data-theme] header .logo-text h1 {
+html[data-theme] .site-header .logo-text h1 {
     font-family: var(--bk-font);
     font-size: 1.1rem;
     font-weight: 800;
@@ -177,15 +178,15 @@ html[data-theme] header .logo-text h1 {
     color: var(--bk-ink);
     margin: 0;
 }
-html[data-theme] header .logo-text p {
+html[data-theme] .site-header .logo-text p {
     font-size: 0.7rem;
     font-weight: 500;
     color: var(--bk-muted);
 }
-html[data-theme] header nav { display: none; }
-html[data-theme] header .header-actions { gap: 0.35rem; }
-html[data-theme] header .header-btn,
-html[data-theme] header .auth-logout {
+html[data-theme] .site-header .site-nav { display: none; }
+html[data-theme] .site-header .header-actions { gap: 0.35rem; }
+html[data-theme] .site-header .header-btn,
+html[data-theme] .site-header .auth-logout {
     background: transparent;
     border: 1px solid transparent;
     color: var(--bk-ink);
@@ -194,7 +195,7 @@ html[data-theme] header .auth-logout {
     border-radius: 0.5rem;
     transform: none;
 }
-html[data-theme] header .header-btn--home {
+html[data-theme] .site-header .header-btn--home {
     min-width: 2.25rem;
     min-height: 2.25rem;
     padding: 0.4rem;
@@ -202,24 +203,24 @@ html[data-theme] header .header-btn--home {
     background: var(--bk-primary);
     color: var(--bk-primary-ink);
 }
-html[data-theme] header .header-btn--home:hover {
+html[data-theme] .site-header .header-btn--home:hover {
     background: var(--bk-primary-press);
     border-color: var(--bk-primary-press);
 }
-html[data-theme] header .header-btn:hover,
-html[data-theme] header .auth-logout:hover {
+html[data-theme] .site-header .header-btn:hover,
+html[data-theme] .site-header .auth-logout:hover {
     background: var(--bk-bg);
     border-color: var(--bk-line);
     box-shadow: none;
     transform: none;
 }
-html[data-theme] header .header-btn--install {
+html[data-theme] .site-header .header-btn--install {
     background: var(--bk-primary);
     color: var(--bk-primary-ink);
 }
-html[data-theme] header .menu-toggle { display: none; }
+html[data-theme] .site-header .menu-toggle { display: none; }
 @media (max-width: 520px) {
-    html[data-theme] header .logo-text p { display: none; }
+    html[data-theme] .site-header .logo-text p { display: none; }
 }
 
 /* ---------- Home ---------- */
@@ -235,7 +236,7 @@ body.view-apps .home-shell {
         height: auto;
         max-height: none;
     }
-    body.view-apps > header { position: sticky; top: 0; z-index: 80; }
+    body.view-apps > .site-header { position: sticky; top: 0; z-index: 80; }
     html:has(body.view-apps) {
         height: 100%;
         overflow: hidden;
@@ -248,7 +249,7 @@ body.view-apps .home-shell {
         display: flex;
         flex-direction: column;
     }
-    body.view-apps > header { flex: 0 0 auto; }
+    body.view-apps > .site-header { flex: 0 0 auto; }
     body.view-apps .home-shell {
         flex: 1 1 auto;
         min-height: 0;
@@ -1635,4 +1636,33 @@ html[data-theme] #window-saude .training-prototype select {
     .lc-check__input:active + .lc-check__box {
         transform: none;
     }
+}
+
+/* ---------- Alvos de toque (telas de toque) ----------
+   Em dispositivo com ponteiro grosso (dedo), botões só de ícone ganham uma
+   área de toque invisível de no mínimo 44×44px e mais espaço entre si. O
+   tamanho visual e a altura das linhas não mudam (as listas continuam
+   cabendo na tela); mouse/trackpad não muda nada. */
+@media (pointer: coarse) {
+    .fin-icon-btn,
+    .saude-icon-btn,
+    .lc-item__del,
+    .lc-item__edit,
+    .lc-qty__btn {
+        position: relative;
+    }
+    .fin-icon-btn::after,
+    .saude-icon-btn::after,
+    .lc-item__del::after,
+    .lc-item__edit::after,
+    .lc-qty__btn::after {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: max(100%, 44px);
+        height: max(100%, 44px);
+        transform: translate(-50%, -50%);
+    }
+    .fin-entry__actions { gap: 0.4rem; }
 }

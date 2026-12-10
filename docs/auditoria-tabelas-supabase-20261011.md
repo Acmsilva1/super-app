@@ -9,14 +9,14 @@ Cinco tabelas são candidatas à remoção: não têm consumidores no código at
 | Candidata em `public` | Evidência |
 | --- | --- |
 | `tb_compras` | Modo antigo de Compras do Financeiro retirado por `migration/20260929_drop_financeiro_compras.sql`. A Lista de Compras independente usa `tb_lista_compras` e permanece ativa. |
-| `tb_financeiro_analises` | Estrutura antiga de análise/ML retirada em `delete_analista.sql`; nenhum consumidor atual encontrado. |
+| `tb_financeiro_analises` | Estrutura antiga de análise/ML retirada em `docs/sql-legado/delete_analista.sql`; nenhum consumidor atual encontrado. |
 | `tb_financeiro_features_mensais` | Mesma retirada do pipeline de ML; nenhum consumidor atual encontrado. |
 | `tb_financeiro_analise_runs` | Histórico do pipeline retirado; nenhum consumidor atual encontrado. |
 | `tb_financeiro_modelo_estado` | Estado do modelo retirado; nenhum consumidor atual encontrado. |
 
 As views legadas `vw_financeiro_compras_mensal` e `vw_financeiro_ultimos_5_meses` também entram na limpeza. `api/cron-treinar-modelo.js` retorna HTTP 410 para o treinamento descontinuado. O endpoint `api/financeiro-analista.js` **continua ativo** e usa as estruturas financeiras atuais através de `lib/financeiroShared.js`; a análise atual não depende das quatro tabelas de ML acima.
 
-O script antigo `delete_analista.sql` usa `CASCADE`. Para esta limpeza, utilize a nova migration, que usa `RESTRICT`.
+O script antigo `docs/sql-legado/delete_analista.sql` usa `CASCADE`. Para esta limpeza, utilize a nova migration, que usa `RESTRICT`.
 
 ## Estruturas preservadas
 

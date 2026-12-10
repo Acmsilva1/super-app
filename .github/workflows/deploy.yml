@@ -22,7 +22,25 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Portão do deploy: build + testes + checagens de segurança e CSS.
+  # Se qualquer passo falhar, o deploy não roda.
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: npm test
+      - run: npm run test:security
+      - run: npm run lint:css
+
   deploy:
+    needs: test
     if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 25

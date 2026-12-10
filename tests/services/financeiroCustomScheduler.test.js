@@ -2,7 +2,7 @@ import {beforeEach,afterEach,it,expect,vi} from 'vitest';
 const state=vi.hoisted(()=>({rules:[],claims:new Set(),queries:[],claimError:null,channels:null}));
 vi.mock('../../lib/alertServiceClient.js',()=>({getAlertServiceClient:()=>({from(table){
   const filters=[];let operation='select',body;
-  const query={select(){return query;},eq(k,v){filters.push([k,v]);return query;},or(){return query;},gte(){return query;},lt(){return query;},range(){return query;},order(){return query;},limit(){return query;},maybeSingle(){return query;},insert(value){operation='insert';body=value;return query;},update(value){operation='update';body=value;return query;},then(resolve,reject){
+  const query={select(){return query;},eq(k,v){filters.push([k,v]);return query;},or(){return query;},gte(){return query;},lte(){return query;},lt(){return query;},range(){return query;},order(){return query;},limit(){return query;},maybeSingle(){return query;},insert(value){operation='insert';body=value;return query;},update(value){operation='update';body=value;return query;},then(resolve,reject){
     state.queries.push({table,filters,operation,body});
     let result={data:null,error:null};
     if(table==='tb_financeiro_alertas')result.data=state.rules;
@@ -83,9 +83,10 @@ it('Geral reúne todas as seções e usa a mensagem padrão com escopo do propri
   state.rules[0]={...state.rules[0],tipo:'geral',horarios:['13:00'],mensagem:'texto antigo não permitido'};
   await runFinanceiroDailySummary(new Date('2026-10-09T16:12:00Z'));
   const message=JSON.parse(fetch.mock.calls[0][1].body).message.replaceAll('\u00a0',' ');
-  for(const text of ['Resumo geral','Receitas do mês: R$ 15.000,00','Gastos de hoje','Despesas fixas','Poupança acumulada: R$ 3.000,00','Simulador: 1 meta(s)','Carro'])expect(message).toContain(text);
+  for(const text of ['Resumo financeiro geral','Gastos de hoje com débito/Pix até 13:12: R$ 200,00','Despesas fixas deste mês','Poupança acumulada: R$ 3.000,00','Dica do bot:'])expect(message).toContain(text);
   expect(message).not.toContain('texto antigo');
-  expect(message).toMatch(/^Sua visão financeira completa, em um só resumo\.\nResumo · Geral/);
+  expect(message).not.toContain('Simulador');
+  expect(message).toMatch(/^Despesas fixas, débito\/Pix e poupança, com uma dica prática do bot\.\nResumo · Geral/);
   for(const query of state.queries.filter(q=>!['tb_saude_alertas_envios','tb_admin_alert_channels'].includes(q.table)))expect(query.filters).toContainEqual(['user_id','f88a6351-317d-425b-afcd-9430c8a34f53']);
 });
 it.each([

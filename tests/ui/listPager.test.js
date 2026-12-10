@@ -6,7 +6,7 @@ globalThis.window.__SUPERAPP_LIST_PAGER_MANUAL__ = true;
 const pager = await import('../../components/list-pager.js');
 const { applyListPagination, installListPagination, resetListPagination, LIST_VISIBLE_ROWS } = pager;
 
-const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n?/g, '\n');
 const ROW = 40;
 
 function mountList(count, { key = 'fin-extrato', context = '2026-12' } = {}) {
