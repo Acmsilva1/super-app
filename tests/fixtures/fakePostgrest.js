@@ -29,7 +29,17 @@ export function createFakePostgrest(seed = {}) {
       lte(col, val) { filters.push((r) => r[col] <= val); return q; },
       is(col, val) { filters.push((r) => (r[col] ?? null) === val); return q; },
       not(col, opr, val) { filters.push((r) => !((r[col] ?? null) === val)); return q; },
-      or() { return q; },
+      or(expr) {
+        const parts = String(expr).split(',').map((part) => {
+          const [col, opr, ...rest] = part.split('.');
+          const val = rest.join('.');
+          if (opr === 'is' && val === 'null') return (r) => (r[col] ?? null) === null;
+          if (opr === 'eq') return (r) => String(r[col]) === val;
+          return () => true;
+        });
+        filters.push((r) => parts.some((f) => f(r)));
+        return q;
+      },
       order(col, opts = {}) { order.push([col, opts.ascending !== false]); return q; },
       limit(n) { limitN = n; return q; },
       range(from, to) { limitN = to - from + 1; return q; },
