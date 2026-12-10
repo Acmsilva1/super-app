@@ -10,7 +10,7 @@ export async function renderFinanceAlerts(host) {
   host.className = 'fin-alerts';
   host.innerHTML = `<div class="fin-alerts-head"><h3>Alertas do Financeiro</h3><button type="button" class="fin-btn fin-btn--ghost" data-add>Novo alerta</button></div>
     <p class="fin-alerts-note">Acompanhe suas finanças. Escolha o módulo e os horários para receber o resumo automático.</p>
-    <p data-notice role="status" aria-live="polite">Carregando alertas…</p><div data-new-editor></div><ul class="fin-alerts-list"></ul>
+    <p data-notice role="status" aria-live="polite">Carregando alertas…</p><div data-new-editor></div><ul class="fin-alerts-list" data-paginate="fin-alertas" aria-label="Alertas cadastrados"></ul>
     <form hidden class="fin-alerts-form">
       <label>O que você quer acompanhar?<select name="tipo" required><option value="">Selecione um módulo</option>${Object.entries(FINANCIAL_ALERT_SECTIONS).map(([value,label]) => `<option value="${value}">${value === 'geral' ? 'Geral · fixas, débito/Pix e poupança' : label}</option>`).join('')}</select></label>
       <div><span class="fin-alerts-label">Horários do dia</span><div data-times class="fin-alerts-times"></div><button class="fin-btn fin-btn--ghost" type="button" data-add-time>Adicionar horário</button></div>

@@ -817,7 +817,7 @@ function renderProfileDietSection(profile, state) {
     : '<li class="fin-empty">Nenhuma dieta cadastrada para este perfil.</li>';
   return `${renderNotice(state)}
     <p class="fin-section-label">Planos de ${escapeHtml(profile.nome)} · ${rows.length}</p>
-    <ul class="fin-list" aria-label="Dietas do perfil">${items}</ul>`;
+    <ul class="fin-list" data-paginate="saude-dietas" data-paginate-context="${escapeHtml(profile.id)}" aria-label="Dietas do perfil">${items}</ul>`;
 }
 
 function paginationNumbers(currentPage, totalPages) {
@@ -1404,7 +1404,7 @@ function renderProfileTimeline(profile, state) {
       </li>`;
     }).join('')
     : '<li class="fin-empty">Nenhuma medição registrada.</li>';
-  return `<p class="fin-section-label">Linha do tempo · Peso e IMC · ${countLabel}</p><ul class="fin-list saude-measurement-timeline" aria-label="Linha do tempo de peso e IMC${history.length > 10 ? ', lista rolável' : ''}"${history.length > 10 ? ' tabindex="0"' : ''}>${rows}</ul>`;
+  return `<p class="fin-section-label">Linha do tempo · Peso e IMC · ${countLabel}</p><ul class="fin-list saude-measurement-timeline" data-paginate="saude-timeline" data-paginate-context="${escapeHtml(profile.id)}" aria-label="Linha do tempo de peso e IMC${history.length > 10 ? ', lista paginada' : ''}"${history.length > 10 ? ' tabindex="0"' : ''}>${rows}</ul>`;
 }
 
 /** Linha do tempo de água: só dias já fechados (history da API), sem o log do dia corrente. */

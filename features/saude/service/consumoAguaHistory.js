@@ -28,5 +28,5 @@ export function renderDailyWaterHistory(history) {
   if (!rows.length) {
     return '<div class="saude-empty"><i class="fas fa-clock-rotate-left"></i><p>O primeiro registro aparecerá aqui após a virada do dia.</p></div>';
   }
-  return `<div class="saude-table-wrap saude-water-history-list">${rows.map((row) => `<div class="saude-water-log"><time datetime="${escapeHtml(row.data)}">${escapeHtml(formatDailyWaterHistoryDate(row.data))}</time><span>Meta: <strong>${escapeHtml(row.meta_ml)} ml</strong></span><span>Realizado: <strong>${escapeHtml(row.realizado_ml)} ml</strong></span></div>`).join('')}</div>`;
+  return `<div class="saude-table-wrap saude-water-history-list" data-paginate="saude-agua-historico" aria-label="Histórico diário de água">${rows.map((row) => `<div class="saude-water-log"><time datetime="${escapeHtml(row.data)}">${escapeHtml(formatDailyWaterHistoryDate(row.data))}</time><span>Meta: <strong>${escapeHtml(row.meta_ml)} ml</strong></span><span>Realizado: <strong>${escapeHtml(row.realizado_ml)} ml</strong></span></div>`).join('')}</div>`;
 }

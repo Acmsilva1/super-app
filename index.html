@@ -6,6 +6,7 @@
     <title>SUPERAPP</title>
     <script src="/components/vendor/dompurify.min.js"></script>
     <script src="/components/security-dom.js"></script>
+    <script type="module" src="/components/list-pager.js"></script>
     <link rel="stylesheet" href="/styles/privacy.css">
     <meta name="theme-color" content="#cc0000">
     <meta name="mobile-web-app-capable" content="yes">
@@ -9047,7 +9048,7 @@
                 }
                 if (appId === 'saude') {
                     try {
-                        const mod = await import('./features/saude/index.js?v=2026-12-02-treino-modal-v1');
+                        const mod = await import('./features/saude/index.js?v=2026-12-10-list-pager-v1');
                         const intent = this._saudeOpenIntent;
                         this._saudeOpenIntent = null;
                         await mod.renderSaudeContent(contentEl, { intent });
@@ -9793,9 +9794,9 @@
                     bodyHtml = `
                         ${importHtml}
                         <p class="fin-section-label">Pendentes · ${fixasPendentes.length}</p>
-                        <ul class="fin-list">${fixasPendentes.length ? fixasPendentes.map(mkRowFixa).join('') : emptyItem('Nenhuma despesa pendente.')}</ul>
+                        <ul class="fin-list" data-paginate="fin-fixas-pendentes" data-paginate-context="${escapeHtml(mesAno)}" aria-label="Despesas fixas pendentes">${fixasPendentes.length ? fixasPendentes.map(mkRowFixa).join('') : emptyItem('Nenhuma despesa pendente.')}</ul>
                         <p class="fin-section-label">Pagas · ${fixasPagas.length}</p>
-                        <ul class="fin-list">${fixasPagas.length ? fixasPagas.map(mkRowFixa).join('') : emptyItem('Nenhuma despesa paga.')}</ul>`;
+                        <ul class="fin-list" data-paginate="fin-fixas-pagas" data-paginate-context="${escapeHtml(mesAno)}" aria-label="Despesas fixas pagas">${fixasPagas.length ? fixasPagas.map(mkRowFixa).join('') : emptyItem('Nenhuma despesa paga.')}</ul>`;
                     footerHtml = `
                         <div class="fin-footer__row">
                             <div class="fin-footer__item"><span class="fin-footer__label">Receita do mês</span><span class="fin-footer__value is-pos">${money(receitasVal)}</span></div>
@@ -9806,7 +9807,7 @@
                             <span class="fin-tag fin-tag--neg">Pendente ${money(totalPendenteFixas)}</span>
                         </div>`;
                 } else if (screen === 'extrato') {
-                    bodyHtml = `<ul class="fin-list">${gastosVariados.length ? gastosVariados.map(mkRowGasto).join('') : emptyItem('Nenhum lançamento em débito / PIX neste mês.')}</ul>`;
+                    bodyHtml = `<ul class="fin-list" data-paginate="fin-extrato" data-paginate-context="${escapeHtml(mesAno)}" aria-label="Extrato diário">${gastosVariados.length ? gastosVariados.map(mkRowGasto).join('') : emptyItem('Nenhum lançamento em débito / PIX neste mês.')}</ul>`;
                     footerHtml = `
                         <div class="fin-footer__row">
                             <div class="fin-footer__item"><span class="fin-footer__label">Receita do mês</span><span class="fin-footer__value is-pos">${money(receitasVal)}</span></div>
@@ -9819,7 +9820,7 @@
                             <div class="fin-hero__value is-pos">${money(receitasVal)}</div>
                         </div>
                         <p class="fin-section-label">Entradas</p>
-                        <ul class="fin-list">${receitas.length ? receitas.map(mkRowReceita).join('') : emptyItem('Nenhuma receita neste mês.')}</ul>`;
+                        <ul class="fin-list" data-paginate="fin-receitas" data-paginate-context="${escapeHtml(mesAno)}" aria-label="Receitas do mês">${receitas.length ? receitas.map(mkRowReceita).join('') : emptyItem('Nenhuma receita neste mês.')}</ul>`;
                 } else {
                     const metaValor = Number(metaAtiva?.valor_meta || 0);
                     const metaPercent = metaValor > 0 ? Math.round(Math.max(0, Math.min(1, poupancaTotal / metaValor)) * 100) : 0;
@@ -9849,7 +9850,7 @@
                         ${poupancaMetaConfigurada ? '' : '<p class="fin-callout">Tabela <code>tb_poupanca_metas</code> não encontrada no Supabase. Crie a tabela para habilitar metas.</p>'}
                         ${metaHtml}
                         <p class="fin-section-label">Histórico</p>
-                        <ul class="fin-list">${poupancaLogs.length ? poupancaLogs.map(mkRowPoupanca).join('') : emptyItem('Nenhum lançamento em poupança.')}</ul>
+                        <ul class="fin-list" data-paginate="fin-poupanca" aria-label="Histórico da poupança">${poupancaLogs.length ? poupancaLogs.map(mkRowPoupanca).join('') : emptyItem('Nenhum lançamento em poupança.')}</ul>
                         ${poupancaPagination?.has_more ? '<button type="button" class="fin-btn fin-btn--ghost fin-btn--block" data-action="financeiro-load-more" data-section="poupanca">Carregar mais</button>' : ''}`;
                 }
 
@@ -11023,14 +11024,14 @@
                             </div>
                         </div>
                         <div class="fin-body"><div class="fin-body__inner">
-                            ${pendentes.length ? `<ul class="fin-list lc-list" data-lista-sortable="pendentes" aria-label="Itens pendentes">${pendentes.map((r) => this.renderListaComprasItemRow(r)).join('')}</ul>` : ''}
+                            ${pendentes.length ? `<ul class="fin-list lc-list" data-lista-sortable="pendentes" data-paginate="lc-pendentes" data-paginate-context="${escapeHtml(filtro)}" aria-label="Itens pendentes">${pendentes.map((r) => this.renderListaComprasItemRow(r)).join('')}</ul>` : ''}
                             ${pendentes.length ? '' : `<p class="lc-empty">${escapeHtml(emptyMessage)}</p>`}
                             ${marcados.length ? `
                                 <button type="button" class="lc-done-toggle" data-lista-action="toggle-done" aria-expanded="${doneOpen}">
                                     <i class="fas fa-chevron-${doneOpen ? 'down' : 'right'}" aria-hidden="true"></i>
                                     <span>${doneLabel}</span>
                                 </button>
-                                ${doneOpen ? `<ul class="fin-list lc-list lc-list--done" data-lista-sortable="marcados" aria-label="Itens marcados">${marcados.map((r) => this.renderListaComprasItemRow(r)).join('')}</ul>` : ''}` : ''}
+                                ${doneOpen ? `<ul class="fin-list lc-list lc-list--done" data-lista-sortable="marcados" data-paginate="lc-marcados" data-paginate-context="${escapeHtml(filtro)}" aria-label="Itens marcados">${marcados.map((r) => this.renderListaComprasItemRow(r)).join('')}</ul>` : ''}` : ''}
                         </div></div>
                         <div class="fin-footer"><div class="fin-footer__inner"><div class="fin-footer__row">
                             <div class="fin-footer__item"><span class="fin-footer__label">Pendentes</span><span class="fin-footer__value">${pendentes.length}</span></div>
@@ -11086,6 +11087,7 @@
                     const filterBtn = event.target.closest('[data-lista-filter]');
                     if (filterBtn) {
                         el._listaComprasFilter = filterBtn.dataset.listaFilter || 'todos';
+                        window.SuperAppListPager?.resetListPage('lc-pendentes', 'lc-marcados');
                         this.rerenderListaCompras(el);
                         return;
                     }
