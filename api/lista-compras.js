@@ -12,11 +12,7 @@ import {
   proximaPosicao,
   calcularReordenacao,
 } from '../features/lista_compras/index.js';
-
-function json(res, status, data) {
-  res.setHeader('Content-Type', 'application/json');
-  res.status(status).end(JSON.stringify(data));
-}
+import { json } from '../lib/http.js';
 
 function isOfflineDev() {
   return process.env.OFFLINE_DEV === 'true';

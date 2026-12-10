@@ -1,11 +1,7 @@
 import { obterFinanceiroMes } from '../lib/financeiroShared.js';
 import { requireUser } from '../lib/auth.js';
 import { supabase } from '../lib/supabase.js';
-
-function json(res, status, data) {
-  res.setHeader('Content-Type', 'application/json');
-  res.status(status).end(JSON.stringify(data));
-}
+import { json } from '../lib/http.js';
 
 function isMissingViewError(error) {
   const code = String(error?.code || '');

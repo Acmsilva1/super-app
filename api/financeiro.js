@@ -7,18 +7,9 @@ import {
   removerRegistroFinanceiro,
 } from '../lib/financeiroShared.js';
 import { requireUser } from '../lib/auth.js';
+import { json, readBody } from '../lib/http.js';
 
-function json(res, status, data) {
-  res.setHeader('Content-Type', 'application/json');
-  res.status(status).end(JSON.stringify(data));
-}
-
-function getBody(req) {
-  if (typeof req.body !== 'string') return req.body || {};
-  const raw = String(req.body || '').trim();
-  if (!raw) return {};
-  try { return JSON.parse(raw); } catch { return {}; }
-}
+const getBody = (req) => readBody(req);
 
 function isOfflineDev() {
   return process.env.OFFLINE_DEV === 'true';

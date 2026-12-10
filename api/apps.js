@@ -1,6 +1,7 @@
 import { requireUser } from '../lib/auth.js';
 import { getFixedUser, isFixedAuthMode } from '../lib/authMode.js';
 import { unsafeAuthEnvironment } from '../lib/authEnvironment.js';
+import { json } from '../lib/http.js';
 
 const ROADMAP = [
   { step: '1', title: 'Shell único publicado na VPS', description: 'Frontend estático/PWA em index.html com catálogo central de apps e consumo de APIs serverless.' },
@@ -51,11 +52,6 @@ export const APPS = [
     health_path: '/api/saude?health=1',
   },
 ];
-
-function json(res, status, data) {
-  res.setHeader('Content-Type', 'application/json');
-  res.status(status).end(JSON.stringify(data));
-}
 
 export default async function handler(req, res) {
   const route = String(req.query?.route || '');

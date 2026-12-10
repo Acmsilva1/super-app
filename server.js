@@ -6,6 +6,10 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { setSecurityHeaders } from './lib/securityHeaders.js';
 import { enforceRequestLimit } from './lib/actionRateLimit.js';
+import { createReadinessProbe } from './lib/health.js';
+import { logger, sanitizeRoute, serializeError } from './lib/logger.js';
+import { json, isHttpError, sendError } from './lib/http.js';
+import { handleClientLog } from './lib/clientErrorReport.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -55,7 +59,7 @@ function safeEqual(a, b) {
 }
 
 function isBasicAuthExempt(reqPath) {
-  return reqPath === '/healthz' || reqPath === '/manifest.json' || /^\/[^/]+\.png$/i.test(reqPath);
+  return reqPath === '/healthz' || reqPath === '/readyz' || reqPath === '/manifest.json' || /^\/[^/]+\.png$/i.test(reqPath);
 }
 
 function basicAuth({ user, password }) {
@@ -86,10 +90,36 @@ function basicAuth({ user, password }) {
   };
 }
 
-export function createApp() {
+const REQUEST_ID_PATTERN = /^[A-Za-z0-9._-]{8,64}$/;
+const UNLOGGED_PATHS = new Set(['/healthz', '/readyz']);
+
+function requestContext(req, res, next) {
+  const incoming = String(req.headers['x-request-id'] || '');
+  req.id = REQUEST_ID_PATTERN.test(incoming) ? incoming : crypto.randomUUID();
+  res.setHeader('X-Request-Id', req.id);
+  const started = process.hrtime.bigint();
+  res.on('finish', () => {
+    const isApi = req.path.startsWith('/api/');
+    if (UNLOGGED_PATHS.has(req.path) && res.statusCode < 500) return;
+    if (!isApi && res.statusCode < 500 && !UNLOGGED_PATHS.has(req.path)) return;
+    const durationMs = Number(process.hrtime.bigint() - started) / 1e6;
+    const level = res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info';
+    logger[level]('request', {
+      reqId: req.id,
+      method: req.method,
+      route: sanitizeRoute(req.path),
+      status: res.statusCode,
+      durationMs: Math.round(durationMs * 10) / 10,
+    });
+  });
+  next();
+}
+
+export function createApp({ readinessProbe = createReadinessProbe() } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 'loopback');
+  app.use(requestContext);
   app.use((_req,res,next) => { setSecurityHeaders(res); next(); });
 
   if (process.env.BASIC_AUTH_USER && process.env.BASIC_AUTH_PASSWORD) {
@@ -108,7 +138,24 @@ export function createApp() {
     next();
   });
 
-  app.get('/healthz', (req, res) => res.json({ ok: true }));
+  // Liveness: o processo está de pé (não toca em dependências).
+  app.get('/healthz', (req, res) => json(res, 200, { ok: true }));
+
+  // Readiness: banco (PostgREST/Supabase) e Redis respondem; usado pelo healthcheck do Docker.
+  app.get('/readyz', async (req, res) => {
+    const result = await readinessProbe();
+    return json(res, result.ok ? 200 : 503, result);
+  });
+
+  app.post('/api/log', async (req, res) => {
+    try {
+      return await handleClientLog(req, res);
+    } catch (err) {
+      logger.error('client_log_failed', { reqId: req.id, err: serializeError(err) });
+      if (res.headersSent) return res.end();
+      return json(res, 500, { error: 'Erro interno do servidor.' });
+    }
+  });
 
   app.all('/api/*', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -120,19 +167,23 @@ export function createApp() {
       req.query = { ...req.query, route: requestedEndpoint };
     }
     if (!/^[a-z0-9-]+(\/[a-z0-9-]+)*$/i.test(endpoint)) {
-      return res.status(404).json({ error: 'Rota de API nao encontrada.' });
+      return json(res, 404, { error: 'Rota de API nao encontrada.' });
     }
     const modulePath = path.join(__dirname, 'api', `${endpoint}.js`);
     if (!fs.existsSync(modulePath)) {
-      return res.status(404).json({ error: 'Rota de API nao encontrada.' });
+      return json(res, 404, { error: 'Rota de API nao encontrada.' });
     }
     try {
       const { default: handler } = await import(pathToFileURL(modulePath).href);
       return await handler(req, res);
     } catch (err) {
-      console.error(`[server] Erro na rota /api/${endpoint}:`, err);
+      if (isHttpError(err) && err.status < 500) {
+        if (res.headersSent) return res.end();
+        return sendError(res, err);
+      }
+      logger.error('api_unhandled_error', { reqId: req.id, route: `/api/${endpoint}`, method: req.method, err: serializeError(err) });
       if (res.headersSent) return res.end();
-      return res.status(500).json({ error: 'Erro interno do servidor.' });
+      return json(res, 500, { error: 'Erro interno do servidor.' });
     }
   });
 
@@ -179,7 +230,7 @@ if (isMain) {
   loadEnvFile('.env.local');
 
   if (process.env.OFFLINE_DEV === 'true' || process.env.NODE_ENV === 'test') {
-    console.error('[server] OFFLINE_DEV=true ou NODE_ENV=test desativam a autenticacao. Recusando iniciar.');
+    logger.error('startup_refused', { reason: 'OFFLINE_DEV=true ou NODE_ENV=test desativam a autenticacao.' });
     process.exit(1);
   }
   const required = process.env.AUTH_MODE === 'fixed'
@@ -187,17 +238,17 @@ if (isMain) {
     : ['SUPABASE_URL', 'SUPABASE_ANON_KEY'];
   const missing = required.filter((name) => !process.env[name]);
   if (missing.length) {
-    console.error(`[server] Variaveis obrigatorias ausentes: ${missing.join(', ')}`);
+    logger.error('startup_refused', { reason: 'variaveis_obrigatorias_ausentes', missing });
     process.exit(1);
   }
   if (process.env.AUTH_MODE === 'fixed' && String(process.env.BASIC_AUTH_PASSWORD).length < 12) {
-    console.error('[server] BASIC_AUTH_PASSWORD precisa ter pelo menos 12 caracteres com AUTH_MODE=fixed.');
+    logger.error('startup_refused', { reason: 'BASIC_AUTH_PASSWORD precisa ter pelo menos 12 caracteres com AUTH_MODE=fixed.' });
     process.exit(1);
   }
 
   const port = Number(process.env.PORT) || 3000;
   const host = process.env.HOST || '127.0.0.1';
   createApp().listen(port, host, () => {
-    console.log(`[server] SUPERAPP em http://${host}:${port}`);
+    logger.info('server_listening', { host, port });
   });
 }

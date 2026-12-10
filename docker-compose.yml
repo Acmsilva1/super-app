@@ -34,7 +34,7 @@ services:
       # Bind local até o DuckDNS/reverse-proxy; ajuste SUPERAPP_PUBLISH se precisar.
       - "${SUPERAPP_PUBLISH:-127.0.0.1:3000}:3000"
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/healthz"]
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/readyz"]
       interval: 30s
       timeout: 5s
       retries: 3

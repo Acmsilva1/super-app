@@ -11,6 +11,7 @@ import { calcularImc } from '../features/saude/service/perfilSaudeService.js';
 import { DIET_MEALS, DIET_WEEK } from '../features/saude/service/dietasService.js';
 import { normalizeAlertSchedule, validateAlertSchedule } from '../features/saude/service/alertScheduleConfig.js';
 import { dietFoodReferenceNote, dietQuantity, enrichDietNutrition, foodUnitWeight, matchFoodForDietItem, nutritionForDietItem } from '../features/saude/service/alimentosService.js';
+import { json, readBody as readJsonBody } from '../lib/http.js';
 
 const TABELA_NUTRICIONAL = 'tb_saude_tabela_nutricional';
 const RESOURCE_TABELA_NUTRICIONAL = 'tabelas-nutricionais';
@@ -37,11 +38,6 @@ const offlineWaterCheckins = new Map();
 let offlineWaterLogs = [];
 const offlineAlertSchedules = new Map();
 
-function json(res, status, data) {
-  res.setHeader('Content-Type', 'application/json');
-  res.status(status).end(JSON.stringify(data));
-}
-
 function isMissingTableError(error) {
   const code = String(error?.code || '');
   const message = String(error?.message || '').toLowerCase();
@@ -63,14 +59,7 @@ function isOfflineMode() {
   return process.env.NODE_ENV === 'test' || process.env.OFFLINE_DEV === 'true';
 }
 
-function readBody(req) {
-  if (typeof req.body !== 'string') return req.body || {};
-  try {
-    return JSON.parse(req.body || '{}');
-  } catch {
-    return null;
-  }
-}
+const readBody = (req) => readJsonBody(req, { invalidValue: null });
 
 function validateNutritionPayload(body) {
   const categoria = String(body?.categoria || '').trim();

@@ -7,22 +7,9 @@ import {
   getExportPageRects,
   shouldSplitIntoTwoPages,
 } from '../features/fluxograma/service/exportPngService.js';
+import { json, readBody } from '../lib/http.js';
 
-function json(res, status, data) {
-  res.setHeader('Content-Type', 'application/json');
-  res.status(status).end(JSON.stringify(data));
-}
-
-function parseBody(req) {
-  if (typeof req.body === 'string') {
-    try {
-      return JSON.parse(req.body || '{}');
-    } catch {
-      return {};
-    }
-  }
-  return req.body || {};
-}
+const parseBody = (req) => readBody(req);
 
 function stripDataUrl(input) {
   const raw = String(input || '').trim();

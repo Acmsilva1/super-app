@@ -1,12 +1,8 @@
 import { supabase } from '../lib/supabase.js';
 import { requireUser } from '../lib/auth.js';
+import { json } from '../lib/http.js';
 
 const TABLE = 'tb_fluxograma_projetos';
-
-function json(res, status, data) {
-  res.setHeader('Content-Type', 'application/json');
-  res.status(status).end(JSON.stringify(data));
-}
 
 function normalizeDados(raw) {
   if (raw == null) return {};
