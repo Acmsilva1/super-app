@@ -3466,6 +3466,25 @@
         .finance-module-shell:has(> .fin-footer) {
             padding-bottom: 0;
         }
+        .finance-module-shell .fin-entry__title {
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
+            line-clamp: 2;
+            white-space: normal;
+            overflow: hidden;
+            overflow-wrap: anywhere;
+            text-overflow: clip;
+        }
+        @media (min-width: 900px) {
+            .finance-module-shell:is([data-screen="fixas"], [data-screen="extrato"], [data-screen="receita"], [data-screen="poupanca"]) {
+                --bk-max: 1400px;
+            }
+            .finance-module-shell:is([data-screen="fixas"], [data-screen="extrato"], [data-screen="receita"], [data-screen="poupanca"]) :is(.fin-topbar__inner, .fin-body__inner, .fin-footer__inner) {
+                padding-left: max(1.5rem, env(safe-area-inset-left));
+                padding-right: max(1.5rem, env(safe-area-inset-right));
+            }
+        }
         .finance-sticky-head {
             position: sticky;
             top: 0;

@@ -300,3 +300,16 @@ describe('despesas fixas: colunas no desktop e deslizar no celular', () => {
     window.innerHeight = 768;
   });
 });
+
+describe('listas do financeiro aproveitam a largura e não cortam a descrição', () => {
+  const html = read('../../index.html');
+
+  it('descrição quebra em até 2 linhas em vez de reticências na linha única', () => {
+    expect(html).toMatch(/\.finance-module-shell \.fin-entry__title \{[\s\S]*?-webkit-line-clamp: 2;[\s\S]*?white-space: normal;[\s\S]*?overflow-wrap: anywhere;/);
+  });
+
+  it('telas de lista do financeiro usam até 1400px no desktop, com topo e rodapé alinhados', () => {
+    expect(html).toMatch(/@media \(min-width: 900px\) \{\s*\.finance-module-shell:is\(\[data-screen="fixas"\], \[data-screen="extrato"\], \[data-screen="receita"\], \[data-screen="poupanca"\]\) \{\s*--bk-max: 1400px;/);
+    expect(html).toContain(':is(.fin-topbar__inner, .fin-body__inner, .fin-footer__inner)');
+  });
+});
