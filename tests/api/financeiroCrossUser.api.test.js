@@ -60,6 +60,16 @@ describe('Financeiro: um usuário não acessa dados de outro', () => {
     expect(criado.user_id).toBe(BETO);
   });
 
+  it('criar despesa fixa do mês (conta fixa e parcelada) grava no próprio usuário', async () => {
+    const fixa = await criarRegistro({ tipo_registro: 'despesa_fixa', descricao: 'internet', valor: 99, conta_fixa: true, mes_ano: '2026-12', user_id: ANA }, { userId: BETO });
+    expect(fixa.status).toBe(201);
+    const parcelada = await criarRegistro({ tipo_registro: 'despesa_fixa', descricao: 'geladeira', valor: 300, parcelas: true, parcela_atual: 1, parcela_total: 3, mes_ano: '2026-12' }, { userId: BETO });
+    expect(parcelada.status).toBe(201);
+    const novas = holder.db.rows('tb_despesas_fixas').filter((r) => ['internet', 'geladeira'].includes(r.descricao));
+    expect(novas.length).toBeGreaterThanOrEqual(2);
+    expect(novas.every((r) => r.user_id === BETO)).toBe(true);
+  });
+
   it('sem usuário na sessão o repositório recusa montar consultas', () => {
     expect(() => financeiroRepository({})).toThrow('scope_actor_required');
     expect(() => financeiroRepository({ userId: '' })).toThrow('scope_actor_required');
