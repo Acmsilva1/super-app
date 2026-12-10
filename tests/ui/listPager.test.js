@@ -219,3 +219,84 @@ describe('listas do app usam o componente compartilhado', () => {
     expect(read('../../server.js')).toMatch(/PUBLIC_DIRS = \[[^\]]*'components'/);
   });
 });
+
+describe('despesas fixas: colunas no desktop e deslizar no celular', () => {
+  const html = read('../../index.html');
+
+  it('pendentes e pagas ficam num bloco dividido com abas e painéis', () => {
+    expect(html).toContain('<div class="list-split" data-list-split="fin-fixas">');
+    expect(html).toContain('data-list-split-tab="0">Pendentes <span class="list-split__count">${fixasPendentes.length}</span>');
+    expect(html).toContain('data-list-split-tab="1">Pagas <span class="list-split__count">${fixasPagas.length}</span>');
+    expect(html).toMatch(/<section class="list-split__panel" id="fin-fixas-panel-pendentes" role="tabpanel"[\s\S]*data-paginate="fin-fixas-pendentes"/);
+    expect(html).toMatch(/<section class="list-split__panel" id="fin-fixas-panel-pagas" role="tabpanel"[\s\S]*data-paginate="fin-fixas-pagas"/);
+  });
+
+  it('o estilo usa scroll-snap no celular e duas colunas a partir de 900px', () => {
+    installListPagination(document);
+    const css = document.getElementById('list-pager-styles').textContent;
+    expect(css).toContain('scroll-snap-type: x mandatory');
+    expect(css).toContain('scroll-snap-align: start');
+    expect(css).toContain('overscroll-behavior-x: contain');
+    expect(css).toMatch(/@media \(min-width: 900px\)[\s\S]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+    expect(css).toMatch(/\.is-list-paged \{[\s\S]*overscroll-behavior-x: auto;/);
+    expect(pager.LIST_SPLIT_DESKTOP_MIN).toBe(900);
+  });
+
+  function mountSplit() {
+    document.body.innerHTML = `<div class="list-split" data-list-split="fin-fixas">
+      <div class="list-split__tabs" role="tablist"><button type="button" role="tab" class="list-split__tab is-active" aria-selected="true" data-list-split-tab="0">Pendentes</button><button type="button" role="tab" class="list-split__tab" aria-selected="false" data-list-split-tab="1">Pagas</button></div>
+      <div class="list-split__track" data-list-split-track><section class="list-split__panel"></section><section class="list-split__panel"></section></div></div>`;
+    const track = document.querySelector('[data-list-split-track]');
+    Object.defineProperty(track, 'clientWidth', { configurable: true, value: 360 });
+    Object.defineProperty(track, 'scrollWidth', { configurable: true, value: 720 });
+    return { split: document.querySelector('[data-list-split]'), track };
+  }
+
+  it('tocar na aba leva ao painel e marca a aba ativa', () => {
+    const { split, track } = mountSplit();
+    pager.showListSplitPanel(split, 1, { smooth: false });
+    expect(track.scrollLeft).toBe(360);
+    const tabs = split.querySelectorAll('[data-list-split-tab]');
+    expect(tabs[1].classList.contains('is-active')).toBe(true);
+    expect(tabs[1].getAttribute('aria-selected')).toBe('true');
+    expect(tabs[0].getAttribute('aria-selected')).toBe('false');
+  });
+
+  it('deslizar atualiza a aba ativa e o painel é mantido ao rerenderizar', () => {
+    installListPagination(document);
+    let { split, track } = mountSplit();
+    pager.syncListSplits(document.body);
+    track.scrollLeft = 360;
+    track.dispatchEvent(new Event('scroll'));
+    expect(split.querySelector('.is-active').getAttribute('data-list-split-tab')).toBe('1');
+    ({ split, track } = mountSplit());
+    pager.syncListSplits(document.body);
+    expect(track.scrollLeft).toBe(360);
+    expect(split.querySelector('.is-active').getAttribute('data-list-split-tab')).toBe('1');
+  });
+
+  it('listas lado a lado usam cada uma o espaço até o rodapé', () => {
+    window.innerHeight = 500;
+    document.body.innerHTML = `<div class="app-window"><div class="window-content" style="overflow-y: auto">${
+      ['a', 'b'].map((k) => `<ul data-paginate="col-${k}">${Array.from({ length: 30 }, (_, i) => `<li data-n="${i + 1}">${i}</li>`).join('')}</ul>`).join('')
+    }</div><div class="fin-footer" style="position: fixed">Total</div></div>`;
+    const footer = document.querySelector('.fin-footer');
+    footer.getBoundingClientRect = () => ({ top: 440, bottom: 500, height: 60, left: 0, right: 1000 });
+    const scroller = document.querySelector('.window-content');
+    scroller.getBoundingClientRect = () => ({ top: 50, bottom: 500, height: 450 });
+    Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 450 });
+    Object.defineProperty(scroller, 'scrollHeight', { configurable: true, value: 450 });
+    const lists = [...document.querySelectorAll('[data-paginate]')];
+    lists.forEach((list, i) => {
+      layout(list);
+      const rowsBox = list.getBoundingClientRect;
+      list.getBoundingClientRect = () => ({ ...rowsBox(), left: i * 500, right: i * 500 + 480, height: 10 * ROW });
+      list.getClientRects = () => [list.getBoundingClientRect()];
+    });
+    lists.forEach((list) => applyListPagination(list));
+    pager.refitListPagination(document);
+    const expected = `${500 - (440 - 100 - pager.LIST_FIT_MARGIN)}px`;
+    lists.forEach((list) => expect(list.style.getPropertyValue('--list-pager-offset')).toBe(expected));
+    window.innerHeight = 768;
+  });
+});

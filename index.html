@@ -9796,10 +9796,22 @@
                         </div>` : '';
                     bodyHtml = `
                         ${importHtml}
-                        <p class="fin-section-label">Pendentes · ${fixasPendentes.length}</p>
-                        <ul class="fin-list" data-paginate="fin-fixas-pendentes" data-paginate-context="${escapeHtml(mesAno)}" aria-label="Despesas fixas pendentes">${fixasPendentes.length ? fixasPendentes.map(mkRowFixa).join('') : emptyItem('Nenhuma despesa pendente.')}</ul>
-                        <p class="fin-section-label">Pagas · ${fixasPagas.length}</p>
-                        <ul class="fin-list" data-paginate="fin-fixas-pagas" data-paginate-context="${escapeHtml(mesAno)}" aria-label="Despesas fixas pagas">${fixasPagas.length ? fixasPagas.map(mkRowFixa).join('') : emptyItem('Nenhuma despesa paga.')}</ul>`;
+                        <div class="list-split" data-list-split="fin-fixas">
+                            <div class="list-split__tabs" role="tablist" aria-label="Despesas fixas">
+                                <button type="button" role="tab" class="list-split__tab is-active" id="fin-fixas-tab-pendentes" aria-controls="fin-fixas-panel-pendentes" aria-selected="true" data-list-split-tab="0">Pendentes <span class="list-split__count">${fixasPendentes.length}</span></button>
+                                <button type="button" role="tab" class="list-split__tab" id="fin-fixas-tab-pagas" aria-controls="fin-fixas-panel-pagas" aria-selected="false" tabindex="-1" data-list-split-tab="1">Pagas <span class="list-split__count">${fixasPagas.length}</span></button>
+                            </div>
+                            <div class="list-split__track" data-list-split-track>
+                                <section class="list-split__panel" id="fin-fixas-panel-pendentes" role="tabpanel" aria-labelledby="fin-fixas-tab-pendentes">
+                                    <p class="fin-section-label">Pendentes · ${fixasPendentes.length}</p>
+                                    <ul class="fin-list" data-paginate="fin-fixas-pendentes" data-paginate-context="${escapeHtml(mesAno)}" aria-label="Despesas fixas pendentes">${fixasPendentes.length ? fixasPendentes.map(mkRowFixa).join('') : emptyItem('Nenhuma despesa pendente.')}</ul>
+                                </section>
+                                <section class="list-split__panel" id="fin-fixas-panel-pagas" role="tabpanel" aria-labelledby="fin-fixas-tab-pagas">
+                                    <p class="fin-section-label">Pagas · ${fixasPagas.length}</p>
+                                    <ul class="fin-list" data-paginate="fin-fixas-pagas" data-paginate-context="${escapeHtml(mesAno)}" aria-label="Despesas fixas pagas">${fixasPagas.length ? fixasPagas.map(mkRowFixa).join('') : emptyItem('Nenhuma despesa paga.')}</ul>
+                                </section>
+                            </div>
+                        </div>`;
                     footerHtml = `
                         <div class="fin-footer__row">
                             <div class="fin-footer__item"><span class="fin-footer__label">Receita do mês</span><span class="fin-footer__value is-pos">${money(receitasVal)}</span></div>

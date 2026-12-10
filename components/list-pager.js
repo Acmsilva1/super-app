@@ -14,16 +14,23 @@
  * linhas e o espaço entre o topo da caixa e o rodapé fixo da tela. Assim a
  * página não ganha uma segunda rolagem e nenhuma linha fica atrás do rodapé.
  * O CSS usa 100dvh e o JS só mede o deslocamento (topo + rodapé + margem).
+ *
+ * Duas listas lado a lado (data-list-split): no desktop viram duas colunas,
+ * cada uma com a mesma regra de altura; no celular viram painéis que o
+ * usuário desliza para o lado (scroll-snap), com abas que mostram o painel
+ * ativo e permitem trocar com um toque.
  */
 
 export const LIST_VISIBLE_ROWS = 10;
 
 export const LIST_FIT_MARGIN = 8;
+export const LIST_SPLIT_DESKTOP_MIN = 900;
 export const LIST_MIN_FIT_ROWS = 3;
 
 const STYLE_ID = 'list-pager-styles';
 const FOOTER_SELECTOR = '.fin-footer, footer, [data-list-pager-footer]';
 const scrollStore = new Map();
+const splitStore = new Map();
 
 const LIST_PAGER_CSS = `
 .is-list-paged {
@@ -32,7 +39,65 @@ const LIST_PAGER_CSS = `
   max-height: min(var(--list-pager-max-h, 100000px), max(var(--list-pager-min-h, 0px), calc(100dvh - var(--list-pager-offset, 0px))));
   overflow-y: auto;
   overscroll-behavior: contain;
+  overscroll-behavior-x: auto;
   -webkit-overflow-scrolling: touch;
+}
+.list-split__tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin: 0.25rem 0 0.6rem;
+  padding: 0.25rem;
+  border-radius: 999px;
+  background: var(--bk-surface, #fff);
+  border: 1px solid var(--bk-line, rgba(0, 0, 0, 0.08));
+}
+.list-split__tab {
+  flex: 1 1 0;
+  min-height: 2.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--bk-muted, #64748b);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  position: relative;
+}
+.list-split__tab.is-active {
+  background: var(--bk-primary, #cc0000);
+  color: var(--bk-primary-ink, #fff);
+}
+.list-split__tab:focus-visible { outline: 2px solid var(--bk-focus, #2563eb); outline-offset: 2px; }
+.list-split__count { margin-left: 0.3rem; font-weight: 800; }
+.list-split__track {
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.list-split__track::-webkit-scrollbar { display: none; }
+.list-split__panel {
+  flex: 0 0 100%;
+  min-width: 0;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+.list-split__panel > .fin-section-label { display: none; }
+@media (min-width: 900px) {
+  .list-split__tabs { display: none; }
+  .list-split__track {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    align-items: start;
+    overflow: visible;
+    scroll-snap-type: none;
+  }
+  .list-split__panel > .fin-section-label { display: block; }
 }
 `;
 
@@ -124,9 +189,13 @@ function fitToViewport(viewport, rowsHeight) {
   const scrollerTop = docScroller ? 0 : Math.max(0, scroller.getBoundingClientRect().top + (scroller.clientTop || 0));
   const scrolled = docScroller ? (view.scrollY || 0) : scroller.scrollTop;
   const footerTop = fixedFooterTop(viewport, box, viewHeight);
-  const pagedInScroller = [...scroller.querySelectorAll('.is-list-paged')].filter((el) => el.getClientRects().length).length;
+  const stacked = [...scroller.querySelectorAll('.is-list-paged')].some((other) => {
+    if (other === viewport || !other.getClientRects().length) return false;
+    const rect = other.getBoundingClientRect();
+    return rect.right > box.left + 1 && rect.left < box.right - 1;
+  });
   let available;
-  if (pagedInScroller <= 1) {
+  if (!stacked) {
     available = footerTop - (box.top + scrolled) - LIST_FIT_MARGIN;
     const overflow = scroller.scrollHeight - scroller.clientHeight;
     if (overflow > 0) available = Math.min(available, box.height - overflow);
@@ -174,10 +243,106 @@ export function applyListPagination(list, { rows = LIST_VISIBLE_ROWS } = {}) {
   return true;
 }
 
+function rowsHeightOf(viewport) {
+  return parseFloat(viewport.style.getPropertyValue('--list-pager-max-h')) || 0;
+}
+
+export function refitListPagination(doc = globalThis.document) {
+  doc?.querySelectorAll?.('.is-list-paged').forEach((viewport) => {
+    if (!viewport.querySelector('.is-dragging')) fitToViewport(viewport, rowsHeightOf(viewport));
+  });
+}
+
 export function scanListPagination(root) {
   if (!root?.querySelectorAll) return;
   if (root.matches?.('[data-paginate]')) applyListPagination(root);
   root.querySelectorAll('[data-paginate]').forEach((list) => applyListPagination(list));
+  refitListPagination(root.ownerDocument || root);
+  syncListSplits(root);
+}
+
+function splitParts(split) {
+  return {
+    track: split.querySelector('[data-list-split-track]'),
+    tabs: [...split.querySelectorAll('[data-list-split-tab]')],
+  };
+}
+
+function markSplitTab(split, index) {
+  const { tabs } = splitParts(split);
+  tabs.forEach((tab, i) => {
+    const active = i === index;
+    tab.classList.toggle('is-active', active);
+    tab.setAttribute('aria-selected', String(active));
+    tab.tabIndex = active ? 0 : -1;
+  });
+  splitStore.set(split.getAttribute('data-list-split') || '', index);
+}
+
+function splitIndexFromScroll(track) {
+  const width = track.clientWidth;
+  if (!width) return 0;
+  return Math.max(0, Math.min(track.children.length - 1, Math.round(track.scrollLeft / width)));
+}
+
+function isSwipeLayout(track) {
+  return track.scrollWidth > track.clientWidth + 1;
+}
+
+export function showListSplitPanel(split, index, { smooth = true } = {}) {
+  const { track, tabs } = splitParts(split);
+  if (!track || !tabs.length) return;
+  const target = Math.max(0, Math.min(tabs.length - 1, index));
+  markSplitTab(split, target);
+  if (!isSwipeLayout(track)) return;
+  const left = target * track.clientWidth;
+  if (smooth && typeof track.scrollTo === 'function') track.scrollTo({ left, behavior: 'smooth' });
+  else track.scrollLeft = left;
+}
+
+export function syncListSplits(root) {
+  if (!root?.querySelectorAll) return;
+  const splits = root.matches?.('[data-list-split]') ? [root] : [...root.querySelectorAll('[data-list-split]')];
+  splits.forEach((split) => {
+    const { track } = splitParts(split);
+    if (!track) return;
+    const key = split.getAttribute('data-list-split') || '';
+    if (!split._listSplitReady) {
+      split._listSplitReady = true;
+      showListSplitPanel(split, splitStore.get(key) || 0, { smooth: false });
+      return;
+    }
+    if (isSwipeLayout(track)) {
+      const wanted = splitStore.get(key) || 0;
+      if (splitIndexFromScroll(track) !== wanted) track.scrollLeft = wanted * track.clientWidth;
+    }
+  });
+}
+
+function bindListSplitEvents(doc) {
+  if (doc._listSplitBound) return;
+  doc._listSplitBound = true;
+  doc.addEventListener('click', (event) => {
+    const tab = event.target?.closest?.('[data-list-split-tab]');
+    const split = tab?.closest('[data-list-split]');
+    if (!split) return;
+    showListSplitPanel(split, Number(tab.getAttribute('data-list-split-tab')) || 0);
+  });
+  doc.addEventListener('keydown', (event) => {
+    const tab = event.target?.closest?.('[data-list-split-tab]');
+    const split = tab?.closest('[data-list-split]');
+    if (!split || (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft')) return;
+    event.preventDefault();
+    const next = (Number(tab.getAttribute('data-list-split-tab')) || 0) + (event.key === 'ArrowRight' ? 1 : -1);
+    showListSplitPanel(split, next);
+    splitParts(split).tabs[Math.max(0, Math.min(splitParts(split).tabs.length - 1, next))]?.focus();
+  });
+  doc.addEventListener('scroll', (event) => {
+    const track = event.target;
+    if (track?.nodeType !== 1 || !track.matches('[data-list-split-track]')) return;
+    const split = track.closest('[data-list-split]');
+    if (split && isSwipeLayout(track)) markSplitTab(split, splitIndexFromScroll(track));
+  }, { capture: true, passive: true });
 }
 
 export function ensureListPagerStyles(doc = globalThis.document) {
@@ -191,6 +356,7 @@ export function ensureListPagerStyles(doc = globalThis.document) {
 export function installListPagination(doc = globalThis.document) {
   if (!doc?.body || doc._listPagerObserver) return doc?._listPagerObserver || null;
   ensureListPagerStyles(doc);
+  bindListSplitEvents(doc);
   scanListPagination(doc.body);
   const view = doc.defaultView || globalThis;
   if (typeof view.MutationObserver !== 'function') return null;
@@ -201,6 +367,8 @@ export function installListPagination(doc = globalThis.document) {
     const lists = [...pending];
     pending.clear();
     lists.forEach((list) => { if (list.isConnected) applyListPagination(list); });
+    refitListPagination(doc);
+    syncListSplits(doc.body);
     doc._listPagerWatchFooters?.();
   };
   const queue = (list) => {
@@ -248,7 +416,7 @@ export function installListPagination(doc = globalThis.document) {
 }
 
 if (typeof window !== 'undefined') {
-  window.SuperAppListPager = Object.freeze({ resetListPage, applyListPagination });
+  window.SuperAppListPager = Object.freeze({ resetListPage, applyListPagination, showListSplitPanel });
 }
 
 if (typeof window !== 'undefined' && window.document && !window.__SUPERAPP_LIST_PAGER_MANUAL__) {
