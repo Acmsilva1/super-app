@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { appSource } from '../helpers/appSource.js';
 
 globalThis.window.__SUPERAPP_LIST_PAGER_MANUAL__ = true;
 const pager = await import('../../components/list-pager.js');
@@ -182,12 +183,12 @@ describe('caixa cabe no espaço acima do rodapé fixo', () => {
   });
 
   it('o financeiro não reserva espaço do rodapé duas vezes', () => {
-    expect(read('../../index.html')).toContain('.finance-module-shell:has(> .fin-footer) {\n            padding-bottom: 0;');
+    expect(appSource()).toContain('.finance-module-shell:has(> .fin-footer) {\n    padding-bottom: 0;');
   });
 });
 
 describe('listas do app usam o componente compartilhado', () => {
-  const html = read('../../index.html');
+  const html = appSource();
 
   it('index carrega o componente como módulo externo, sem script inline novo', () => {
     expect(html).toContain('<script type="module" src="/components/list-pager.js"></script>');
@@ -221,7 +222,7 @@ describe('listas do app usam o componente compartilhado', () => {
 });
 
 describe('despesas fixas: colunas no desktop e deslizar no celular', () => {
-  const html = read('../../index.html');
+  const html = appSource();
 
   it('pendentes e pagas ficam num bloco dividido com abas e painéis', () => {
     expect(html).toContain('<div class="list-split" data-list-split="fin-fixas">');
@@ -302,7 +303,7 @@ describe('despesas fixas: colunas no desktop e deslizar no celular', () => {
 });
 
 describe('listas do financeiro aproveitam a largura e não cortam a descrição', () => {
-  const html = read('../../index.html');
+  const html = appSource();
 
   it('descrição quebra em até 2 linhas em vez de reticências na linha única', () => {
     expect(html).toMatch(/\.finance-module-shell \.fin-entry__title \{[\s\S]*?-webkit-line-clamp: 2;[\s\S]*?white-space: normal;[\s\S]*?overflow-wrap: anywhere;/);

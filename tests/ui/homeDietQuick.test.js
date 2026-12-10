@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { appSource } from '../helpers/appSource.js';
 import {
   HOME_DIET_LAST_DIET_KEY,
   HOME_DIET_LAST_PROFILE_KEY,
@@ -14,7 +15,7 @@ import {
 } from '../../features/saude/homeDietQuick.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const indexSource = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const indexSource = appSource();
 
 function memoryStorage() {
   const values = new Map();
@@ -30,7 +31,7 @@ describe('atalho de Dietas na tela inicial', () => {
     expect(indexSource.indexOf('id="homeDietFab"')).toBeLessThan(indexSource.indexOf('id="homeWaterFab"'));
     expect(indexSource).toContain('.home-diet-fab');
     expect(indexSource).toContain("this.quickOpenDiet(e)");
-    expect(indexSource).toMatch(/import\('\.\/features\/saude\/homeDietQuick\.js\?v=[^']+'\)/);
+    expect(indexSource).toMatch(/import\('\.\.\/saude\/homeDietQuick\.js\?v=[^']+'\)/);
   });
 
   it('direciona os detalhes de Dieta e Água para a tela do perfil selecionado', () => {

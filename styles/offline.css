@@ -1,0 +1,15 @@
+/* Tela offline (offline.html) e aviso de conexão. Só aparecem sem rede. */
+.offline-page { font-family: system-ui, sans-serif; background: #f4f7fc; color: #17283c; margin: 0; min-height: 100vh; }
+.offline-page main { max-width: 520px; margin: 0 auto; padding: 28px 20px 40px; }
+.offline-page h1 { margin: 0 0 8px; font-size: 1.5rem; }
+.offline-page h2 { margin: 24px 0 4px; font-size: 1.05rem; }
+.offline-page p { margin: 0 0 12px; line-height: 1.45; }
+.offline-page .offline-meta { color: #4a5f78; font-size: 0.85rem; margin-bottom: 8px; }
+.offline-page ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid #d5deea; }
+.offline-page li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 2px; border-bottom: 1px solid #d5deea; }
+.offline-page li span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.offline-page .offline-retry { display: inline-block; background: #147aa8; color: #fff; padding: 12px 18px; border-radius: 8px; text-decoration: none; margin-top: 24px; }
+.offline-page [hidden] { display: none; }
+
+.offline-banner { position: fixed; top: 0; left: 0; right: 0; z-index: 2147483000; display: flex; align-items: center; justify-content: center; gap: 8px; padding: calc(env(safe-area-inset-top, 0px) + 4px) 12px 4px; background: #17283c; color: #fff; font: 600 0.78rem/1.3 system-ui, sans-serif; text-align: center; }
+.offline-banner[hidden] { display: none; }

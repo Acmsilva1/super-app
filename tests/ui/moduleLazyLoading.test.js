@@ -1,18 +1,16 @@
 // @vitest-environment jsdom
-import {readFileSync} from 'node:fs';
-import {URL as NodeURL} from 'node:url';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 vi.mock('../../lib/uiConfirmation.js',()=>({showAppConfirmation:vi.fn()}));
 import {renderSaudeContent} from '../../features/saude/index.js';
+import {windowMethods} from '../../features/app/windows.js';
+import {financeiroMethods} from '../../features/app/financeiro.js';
+import {createFinanceiroStore} from '../../features/financeiro/store.js';
 
-const html=readFileSync(new NodeURL('../../index.html',import.meta.url),'utf8').replace(/\r\n?/g,'\n');
-function method(name,next){
-  const start=html.search(new RegExp(`            (?:async )?${name}\\(`));
-  const end=html.search(new RegExp(`            (?:async )?${next}\\(`));
-  return html.slice(start,end).trim().replace(/\n            (?=(?:async )?\w+\()/g, ',\n            ');
-}
-const financeMethods=new Function(`return ({${method('loadAppContent','refreshAppContent')},${method('normalizeFinanceScreen','renderFinanceSimulador')},${method('mergeFinanceiroSectionData','getFinanceiroOperations')}})`)();
-const financeRender=new Function('escapeHtml',`return ({${method('renderFinanceiroContent','renderListaComprasContent')}})`);
+// Métodos reais, carregados dos módulos do app.
+const financeMethods={
+  loadAppContent:windowMethods.loadAppContent,
+  ...pick(financeiroMethods,['normalizeFinanceScreen','financeSectionsForScreen','navigateFinanceScreen','mergeFinanceiroSectionData','renderFinanceiroContent'])};
+function pick(source,keys){return Object.fromEntries(keys.map(key=>[key,source[key]]));}
 function deferred(){let resolve;const promise=new Promise(done=>{resolve=done;});return {promise,resolve};}
 function container(screen='hub'){
   const attributes=new Map([['data-finance-screen',screen]]);
@@ -24,7 +22,7 @@ function container(screen='hub'){
     click:dataset=>listeners.get('click')({target:{matches:()=>false,closest:selector=>selector==='[data-saude-action]'?({dataset}):null}})};
 }
 function financeApp(){
-  return {...financeMethods,uiState:{},getMesAnoAtual:()=> '2026-10',
+  return {...financeMethods,stores:{financeiro:createFinanceiroStore()},uiState:{},getMesAnoAtual:()=> '2026-10',
     readApiJsonOrThrow:response=>response.json(),
     renderFinanceiroContent:vi.fn((el)=>{el.innerHTML='Tela do Financeiro';}),
     rememberWindowScroll:()=>{},restoreWindowScroll:()=>{},rememberAppCheckpoint:()=>{}};
@@ -67,14 +65,14 @@ it('Financeiro mostra a tela antes do resumo e não consulta gráfico ou alertas
   const fetch=vi.fn(url=>pending.promise.then(()=>({ok:true,json:async()=>({mes_ano:'2026-10',secao:new URL(url,'https://app.test').searchParams.get('secao')})})));
   vi.stubGlobal('fetch',fetch);
   const opening=app.loadAppContent('financeiro',el);
-  expect(app.renderFinanceiroContent).toHaveBeenCalledTimes(1);expect(el._financeScreenLoading).toBe(true);
+  expect(app.renderFinanceiroContent).toHaveBeenCalledTimes(1);expect(app.stores.financeiro.state.screenLoading).toBe(true);
   expect(fetch.mock.calls).toHaveLength(1);
   expect(fetch.mock.calls[0][1]).toMatchObject({method:'POST'});
   expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({acao:'materializar_despesas_fixas',mes_ano:'2026-10'});
   expect(app.financeSectionsForScreen('alertas')).toEqual([]);expect(app.financeSectionsForScreen('tendencia')).toEqual([]);
   pending.resolve();await opening;
   expect(fetch.mock.calls.slice(1).map(([url])=>new URL(url,'https://app.test').searchParams.get('secao')).sort()).toEqual(['data','poupanca']);
-  expect(el._financeScreenLoading).toBe(false);expect(app.renderFinanceiroContent).toHaveBeenCalledTimes(2);
+  expect(app.stores.financeiro.state.screenLoading).toBe(false);expect(app.renderFinanceiroContent).toHaveBeenCalledTimes(2);
 });
 
 it('resposta atrasada do Financeiro não substitui a seção selecionada depois',async()=>{
@@ -89,14 +87,14 @@ it('resposta atrasada do Financeiro não substitui a seção selecionada depois'
 
 it('hub mantém resumo mensal, menu clicável e nenhum zero enquanto carrega',()=>{
   // Executa o renderer real; imports de gráfico/alertas não são disparados no hub.
-  const app={...financeApp(),...financeRender(String),formatMoneyBr:value=>`R$ ${value.toFixed(2)}`,formatMesAnoLabel:value=>value,
+  const app={...financeApp(),renderFinanceiroContent:financeiroMethods.renderFinanceiroContent,formatMoneyBr:value=>`R$ ${value.toFixed(2)}`,formatMesAnoLabel:value=>value,
     getFinanceiroOperations:()=>[],getFinanceiroPendingOperations:()=>[],financeiroOperationsForSection:()=>[]};
-  const el=container();el._financeScreenLoading=true;
+  const el=container();app.stores.financeiro.set({screenLoading:true});
   app.renderFinanceiroContent(el,{mes_ano:'2026-10'});
   expect(el.innerHTML).toContain('Carregando resumo mensal');
   expect(el.innerHTML).toContain('data-screen="alertas"');expect(el.innerHTML).toContain('data-screen="tendencia"');
   expect(el.innerHTML).not.toContain('R$ 0.00');
-  el._financeScreenLoading=false;
+  app.stores.financeiro.set({screenLoading:false});
   app.renderFinanceiroContent(el,{mes_ano:'2026-10',dashboard:{receitas:1000,despesas_fixas:200,despesas_variadas:100},poupanca:{total:50}});
   expect(el.innerHTML).toContain('R$ 1000.00');expect(el.innerHTML).toContain('R$ 700.00');expect(el.innerHTML).toContain('R$ 50.00');
 });
@@ -108,7 +106,7 @@ it('reabrir Financeiro começa pela visão geral mesmo com uma seção anterior'
   vi.stubGlobal('fetch',async()=>({ok:true,json:async()=>({mes_ano:'2026-10'})}));
   await app.loadAppContent('financeiro',el);
   expect(el.getAttribute('data-finance-screen')).toBe('hub');
-  expect(el._financeInitialRenderDone).toBe(true);
+  expect(app.stores.financeiro.state.initialRenderDone).toBe(true);
 });
 
 

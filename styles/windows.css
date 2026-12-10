@@ -1,0 +1,137 @@
+/* Janelas dos módulos (.app-window) e rolagem interna. Extraído do index.html sem mudar a ordem das regras. */
+/* APP WINDOWS */
+.app-window {
+    position: fixed;
+    bottom: 1rem;
+    right: 1rem;
+    width: 24rem;
+    height: 24rem;
+    background: linear-gradient(160deg, rgba(12, 24, 46, 0.92), rgba(8, 18, 34, 0.95));
+    border: 1px solid rgba(88, 131, 193, 0.4);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-lg);
+    display: flex;
+    flex-direction: column;
+    z-index: 50;
+    backdrop-filter: blur(14px);
+    animation: slideIn 0.34s cubic-bezier(.2,.8,.2,1);
+}
+
+@keyframes slideIn {
+    from {
+        opacity: 0;
+        transform: translateY(20px) scale(0.98);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.app-window.maximized {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    bottom: auto;
+    right: auto;
+}
+
+.window-header {
+    background: linear-gradient(110deg, rgba(34, 211, 238, 0.24), rgba(37, 99, 235, 0.24));
+    border-bottom: 1px solid rgba(89, 133, 196, 0.35);
+    color: white;
+    padding: 1rem;
+    border-radius: var(--radius) var(--radius) 0 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+}
+
+.window-header.maximized {
+    border-radius: 0;
+    padding-top: max(1rem, env(safe-area-inset-top));
+    padding-left: max(1rem, env(safe-area-inset-left));
+    padding-right: max(1rem, env(safe-area-inset-right));
+}
+
+.window-title-group {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.window-title-group i {
+    font-size: 1rem;
+}
+
+.window-title {
+    font-weight: bold;
+    font-size: 0.875rem;
+    text-transform: uppercase;
+    color: #dff6ff;
+}
+
+.window-subtitle {
+    font-size: 0.75rem;
+    color: #9bc2f8;
+}
+
+.window-controls {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.window-btn {
+    background: rgba(30, 58, 105, 0.45);
+    border: 1px solid rgba(93, 129, 183, 0.48);
+    color: #dff4ff;
+    cursor: pointer;
+    padding: 0.25rem 0.5rem;
+    transition: background 0.22s ease, transform 0.22s ease, border-color 0.22s ease;
+    border-radius: 0.4rem;
+}
+
+.window-btn:hover {
+    background: rgba(56, 189, 248, 0.22);
+    border-color: rgba(56, 189, 248, 0.52);
+    transform: translateY(-1px);
+}
+
+.window-content {
+    flex: 1;
+    overflow: auto;
+    padding: 1rem;
+    background: linear-gradient(180deg, rgba(10, 20, 38, 0.9), rgba(8, 17, 33, 0.94));
+}
+.window-content.is-scroll-locked {
+    overflow: hidden;
+    touch-action: none;
+}
+
+.window-content.maximized {
+    border-radius: 0;
+    padding-left: max(1rem, env(safe-area-inset-left));
+    padding-right: max(1rem, env(safe-area-inset-right));
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+.window-placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    text-align: center;
+    color: var(--text-light);
+}
+
+.window-placeholder i {
+    font-size: 2.5rem;
+    color: #67e8f9;
+    margin-bottom: 1rem;
+}

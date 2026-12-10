@@ -4,10 +4,11 @@ Documentação do shell PWA, autenticação na UI, carregamento de módulos e co
 
 ## Visão geral
 
-- **Shell monolítico:** `index.html` (~11k linhas — HTML, CSS e JS vanilla)
-- **PWA:** `manifest.json`, `sw.js`, ícones `icon-*.png`
+- **Shell:** `index.html` só com a marcação; CSS em `styles/` (um arquivo por módulo) e lógica em módulos ES em `features/app/`
+- **Build:** Vite gera pacotes com hash em `dist/assets/` (`npm run build`); sem build, `SERVE_SOURCE=true` serve o código-fonte direto
+- **PWA:** `manifest.json`, `sw.js`, `offline.html`, ícones `icon-*.png`
 - **Gráficos:** ECharts 5 (CDN)
-- **Animações:** Motion 11 (CDN)
+- **Animações:** Motion 11 (`components/vendor/motion.js`)
 - **Fontes:** Orbitron + Space Grotesk; ícones Font Awesome 6
 
 Produção: `super-app-go.duckdns.org`
@@ -133,3 +134,17 @@ Variáveis locais (`.env` — não commitar):
 | Arquivo | Cobertura |
 |---|---|
 | `scripts/ux-component-analyst.cjs` | Análise estática do shell |
+
+## Estrutura do front (Vite, stores e PWA)
+
+| Parte | Onde |
+|---|---|
+| Classe `SuperApp` e mixins | `features/app/core.js`, `superApp.js` e um arquivo por área (`financeiro.js`, `listaCompras.js`, `windows.js`…) |
+| Estado por módulo | `features/app/store.js` (store genérico), `features/financeiro/store.js`, `features/lista_compras/store.js`; o estado não fica em propriedades de elementos do DOM |
+| HTML puro (dados entram, HTML sai) | `features/financeiro/fixasView.js`, `features/lista_compras/view.js` |
+| Atualização parcial | `features/financeiro/fixasPatch.js`: o toggle Pago move só a linha e ajusta contadores e totais; se a linha não estiver na tela, a tela inteira é redesenhada |
+| Build e servidor | `vite.config.js`; `server.js` serve `dist/` (`/assets` imutável por 1 ano) quando existir; o Dockerfile roda o build |
+| Service worker | `sw.js`: shell guardado na instalação, `/assets/` cache primeiro, CSS e imagens stale-while-revalidate, JS sem hash rede primeiro, `/api/` sempre rede |
+| Offline | `features/app/offlineData.js` guarda o último estado das leituras do Financeiro e da Lista de compras no aparelho (apagado no logout); `offline.html` mostra esses dados quando não há shell guardado |
+
+Aviso de nova versão: `app-version.json` é consultado a cada 15 s e o `sw.js` novo fica em espera até o usuário tocar em **Atualizar agora**.

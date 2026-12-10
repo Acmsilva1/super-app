@@ -1,1 +1,20 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SuperApp — sem conexão</title><style>body{font-family:system-ui;background:#f4f7fc;color:#17283c;display:grid;min-height:95vh;place-items:center;margin:0}main{max-width:420px;padding:28px}a{display:inline-block;background:#147aa8;color:white;padding:12px 18px;border-radius:8px;text-decoration:none}</style></head><body><main><h1>Sem conexão</h1><p>Conecte-se à internet para abrir seus dados. Nenhum lançamento foi enviado por esta tela.</p><a href="/">Tentar novamente</a></main></body></html>
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SuperApp — sem conexão</title>
+  <link rel="stylesheet" href="/styles/offline.css">
+  <script type="module" src="/features/app/offlineScreen.js"></script>
+</head>
+<body class="offline-page">
+  <main>
+    <h1>Sem conexão</h1>
+    <p data-offline-empty>Conecte-se à internet para abrir seus dados. Nenhum lançamento foi enviado por esta tela.</p>
+    <p data-offline-note hidden>Estes são os últimos dados salvos neste aparelho. Para alterar qualquer coisa, conecte-se à internet.</p>
+    <section data-offline-lista hidden aria-label="Lista de compras salva"></section>
+    <section data-offline-financeiro hidden aria-label="Despesas fixas salvas"></section>
+    <a class="offline-retry" href="/">Tentar novamente</a>
+  </main>
+</body>
+</html>

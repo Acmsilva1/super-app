@@ -6,7 +6,7 @@ export async function clearPrivateClientData() {
       for (let i = store.length - 1; i >= 0; i--) {
         const key = store.key(i);
         if (
-          /^(superapp[:_](saude|home-diet|home-water-quick|diet|financeiro|carne|ui_state)|offline_(token|user)|ritmo_saude_)/i.test(key || '')
+          /^(superapp[:_](saude|home-diet|home-water-quick|diet|financeiro|carne|ui_state|snapshot)|offline_(token|user)|ritmo_saude_)/i.test(key || '')
           || key === 'superapp_biometric'
           || key === 'superapp_biometric_verified_user'
           || key === 'superapp_biometric_verified_session'

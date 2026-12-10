@@ -1,0 +1,485 @@
+/* Utilitários, proteções de overflow no celular e grade de despesas fixas. Extraído do index.html sem mudar a ordem das regras. */
+/* UTILITY CLASSES */
+.text-center {
+    text-align: center;
+}
+
+.mt-2 {
+    margin-top: 0.5rem;
+}
+
+.mt-4 {
+    margin-top: 1rem;
+}
+
+.mb-4 {
+    margin-bottom: 1rem;
+}
+
+.mb-8 {
+    margin-bottom: 2rem;
+}
+
+.hidden {
+    display: none;
+}
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+    outline: 2px solid rgba(56, 189, 248, 0.95);
+    outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+        scroll-behavior: auto !important;
+    }
+    body::before {
+        animation: none !important;
+    }
+}
+
+@media (max-width: 768px) {
+    .hero h2 {
+        font-size: 1.875rem;
+    }
+
+    .hero p {
+        font-size: 1rem;
+    }
+
+    .apps-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.28rem;
+    }
+
+    .app-window {
+        width: 100%;
+        height: 100%;
+        bottom: 0;
+        right: 0;
+        border-radius: 0;
+    }
+
+    .app-window.maximized {
+        inset: 0;
+    }
+}
+
+/* PWA/mobile: evitar overflow e colunas pretas */
+@media (max-width: 768px) {
+    /* Proteção deliberada contra overflow horizontal em qualquer seção no celular. */
+    /* stylelint-disable-next-line superapp/no-global-type-selector */
+    section, .container, .header-content, .hero, .apps-section {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+}
+@keyframes slideIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* Grid de Despesas Fixas Lado a Lado */
+.finance-despesas-fixas-grid {
+    display: flex;
+    gap: 1.25rem;
+    flex-wrap: wrap;
+    margin-top: 0.5rem;
+}
+.finance-despesas-col {
+    flex: 1 1 calc(50% - 0.625rem);
+    min-width: 320px;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+.finance-despesas-col-header {
+    font-size: 0.875rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.62rem 0.85rem;
+    background: rgba(15, 27, 48, 0.45);
+    border: 1px solid rgba(89, 132, 194, 0.18);
+    border-radius: 0.5rem;
+    list-style: none;
+    cursor: pointer;
+    user-select: none;
+}
+.finance-despesas-col-header::-webkit-details-marker {
+    display: none;
+}
+.finance-despesas-col-header .finance-col-chevron {
+    font-size: 0.75em;
+    margin-left: 0.4rem;
+    opacity: 0.6;
+    transition: transform 0.2s ease;
+}
+details[open] .finance-despesas-col-header .finance-col-chevron {
+    transform: rotate(-180deg);
+}
+[data-theme="light"] .finance-despesas-col-header {
+    background: rgba(241, 245, 249, 0.85);
+    border-color: rgba(148, 163, 184, 0.25);
+}
+.finance-despesas-col .finance-table-scroll {
+    margin-top: 0;
+    border-radius: 0.5rem;
+    border: 1px solid rgba(89, 132, 194, 0.22);
+    background: rgba(8, 17, 33, 0.35);
+}
+.finance-despesas-fixas-mobile-actions {
+    display: none;
+    gap: 0.75rem;
+    margin: 0.35rem 0 0.95rem;
+}
+.finance-fixas-mobile-donut {
+    display: none;
+}
+.finance-fixas-mobile-thermo {
+    display: none;
+}
+.finance-despesas-fixas-mobile-actions .finance-fixas-mobile-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    min-height: 8.4rem;
+    padding: 1rem 0.85rem 0.95rem;
+    border-radius: 1.1rem;
+    border: 1px solid rgba(89, 132, 194, 0.28);
+    background:
+        radial-gradient(120% 90% at 50% 0%, rgba(56, 189, 248, 0.12), transparent 55%),
+        linear-gradient(160deg, rgba(14, 28, 52, 0.96), rgba(8, 16, 32, 0.98));
+    color: #e2e8f0;
+    text-align: center;
+    cursor: pointer;
+    box-shadow: 0 12px 28px rgba(2, 8, 23, 0.28);
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+.finance-despesas-fixas-mobile-actions .finance-fixas-mobile-btn:hover,
+.finance-despesas-fixas-mobile-actions .finance-fixas-mobile-btn:focus-visible {
+    transform: translateY(-2px);
+    border-color: rgba(125, 211, 252, 0.45);
+    box-shadow: 0 16px 34px rgba(2, 8, 23, 0.34);
+    outline: none;
+}
+.finance-despesas-fixas-mobile-actions .finance-fixas-mobile-btn:active {
+    transform: translateY(1px);
+}
+.finance-despesas-fixas-mobile-actions .finance-fixas-mobile-btn--pendentes {
+    background:
+        radial-gradient(120% 90% at 50% 0%, rgba(248, 113, 113, 0.18), transparent 55%),
+        linear-gradient(160deg, rgba(42, 18, 24, 0.96), rgba(12, 16, 28, 0.98));
+    border-color: rgba(248, 113, 113, 0.28);
+}
+.finance-despesas-fixas-mobile-actions .finance-fixas-mobile-btn--pagas {
+    background:
+        radial-gradient(120% 90% at 50% 0%, rgba(74, 222, 128, 0.16), transparent 55%),
+        linear-gradient(160deg, rgba(14, 36, 28, 0.96), rgba(10, 18, 28, 0.98));
+    border-color: rgba(74, 222, 128, 0.28);
+}
+.finance-despesas-fixas-mobile-actions .finance-fixas-mobile-emoji {
+    display: grid;
+    place-items: center;
+    width: 3.1rem;
+    height: 3.1rem;
+    border-radius: 999px;
+    font-size: 1.65rem;
+    line-height: 1;
+    background: rgba(15, 23, 42, 0.45);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    margin-bottom: 0.1rem;
+}
+.finance-despesas-fixas-mobile-actions .finance-fixas-mobile-btn--pendentes .finance-fixas-mobile-emoji {
+    background: rgba(127, 29, 29, 0.35);
+    border-color: rgba(248, 113, 113, 0.35);
+}
+.finance-despesas-fixas-mobile-actions .finance-fixas-mobile-btn--pagas .finance-fixas-mobile-emoji {
+    background: rgba(20, 83, 45, 0.35);
+    border-color: rgba(74, 222, 128, 0.35);
+}
+.finance-despesas-fixas-mobile-actions .finance-fixas-mobile-btn strong {
+    font-size: 1rem;
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: 0.02em;
+}
+.finance-despesas-fixas-mobile-actions .finance-fixas-mobile-total {
+    font-size: 0.72rem;
+    color: #93c5fd;
+    font-weight: 700;
+    line-height: 1.25;
+}
+.finance-despesas-fixas-mobile-actions .finance-fixas-mobile-btn--pendentes .finance-fixas-mobile-total {
+    color: #fca5a5;
+}
+.finance-despesas-fixas-mobile-actions .finance-fixas-mobile-btn--pagas .finance-fixas-mobile-total {
+    color: #86efac;
+}
+.finance-despesas-fixas-mobile-actions .finance-fixas-mobile-hint {
+    font-size: 0.62rem;
+    font-weight: 700;
+    font-style: normal;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: rgba(148, 163, 184, 0.85);
+    margin-top: 0.15rem;
+}
+[data-theme="light"] .finance-despesas-fixas-mobile-actions .finance-fixas-mobile-btn {
+    color: #0f172a;
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.1);
+}
+[data-theme="light"] .finance-despesas-fixas-mobile-actions .finance-fixas-mobile-btn--pendentes {
+    background:
+        radial-gradient(120% 90% at 50% 0%, rgba(248, 113, 113, 0.16), transparent 55%),
+        linear-gradient(160deg, #fff7f7, #f8fafc);
+    border-color: rgba(239, 68, 68, 0.28);
+}
+[data-theme="light"] .finance-despesas-fixas-mobile-actions .finance-fixas-mobile-btn--pagas {
+    background:
+        radial-gradient(120% 90% at 50% 0%, rgba(74, 222, 128, 0.16), transparent 55%),
+        linear-gradient(160deg, #f0fdf4, #f8fafc);
+    border-color: rgba(34, 197, 94, 0.28);
+}
+[data-theme="light"] .finance-despesas-fixas-mobile-actions .finance-fixas-mobile-btn--pendentes .finance-fixas-mobile-total {
+    color: #b91c1c;
+}
+[data-theme="light"] .finance-despesas-fixas-mobile-actions .finance-fixas-mobile-btn--pagas .finance-fixas-mobile-total {
+    color: #15803d;
+}
+[data-theme="light"] .finance-despesas-fixas-mobile-actions .finance-fixas-mobile-hint {
+    color: #64748b;
+}
+.finance-fixas-list-modal {
+    width: min(760px, calc(100vw - 1rem));
+    max-height: min(88vh, 760px);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding-bottom: 0.85rem;
+}
+.finance-fixas-list-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    margin-bottom: 0.85rem;
+}
+.finance-fixas-list-head h4 {
+    margin: 0;
+}
+.finance-fixas-list-meta {
+    margin: 0.2rem 0 0;
+    font-size: 0.8rem;
+    color: #9fb5d8;
+}
+.finance-fixas-list-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    border: 1px solid rgba(89, 132, 194, 0.22);
+    border-radius: 0.7rem;
+    background: rgba(8, 17, 33, 0.35);
+}
+.finance-fixas-list-scroll .module-table {
+    width: 100%;
+    min-width: 640px;
+    table-layout: auto;
+}
+.finance-fixas-list-scroll .module-table th,
+.finance-fixas-list-scroll .module-table td {
+    white-space: nowrap;
+}
+@media (max-width: 900px) {
+    .finance-despesas-col {
+        flex: 1 1 100%;
+        min-width: 0;
+    }
+}
+@media (max-width: 768px) {
+    .finance-module-shell,
+    .finance-module-shell .module-tab-panel {
+        min-width: 0;
+        max-width: 100%;
+    }
+    .finance-data-section-head {
+        flex-wrap: wrap;
+    }
+    .finance-data-section-titlebar {
+        padding: 0.78rem 0.85rem 0 0.85rem;
+    }
+    .finance-despesas-col-header {
+        padding: 0.68rem 0.9rem;
+    }
+    .finance-despesas-fixas-mobile-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .finance-fixas-mobile-donut {
+        display: none;
+    }
+    .finance-fixas-mobile-thermo {
+        display: block;
+        margin: 0 0 0.95rem;
+        padding: 0.95rem 1rem 1rem;
+        border-radius: 1rem;
+        border: 1px solid rgba(89, 132, 194, 0.28);
+        background:
+            radial-gradient(120% 90% at 50% 0%, rgba(56, 189, 248, 0.08), transparent 55%),
+            linear-gradient(160deg, rgba(14, 28, 52, 0.96), rgba(8, 16, 32, 0.98));
+        box-shadow: 0 12px 28px rgba(2, 8, 23, 0.22);
+    }
+    .finance-fixas-mobile-thermo.is-empty {
+        display: none;
+    }
+    .finance-fixas-mobile-thermo__title {
+        font-size: 0.875rem;
+        font-weight: 700;
+        margin: 0 0 0.85rem;
+        color: #e2e8f0;
+    }
+    .finance-fixas-thermo-scale {
+        display: flex;
+        justify-content: space-between;
+        gap: 0.75rem;
+        margin-bottom: 0.55rem;
+    }
+    .finance-fixas-thermo-scale__item {
+        display: flex;
+        flex-direction: column;
+        gap: 0.12rem;
+        min-width: 0;
+    }
+    .finance-fixas-thermo-scale__item--pago {
+        align-items: flex-start;
+    }
+    .finance-fixas-thermo-scale__item--pendente {
+        align-items: flex-end;
+        text-align: right;
+    }
+    .finance-fixas-thermo-scale__label {
+        font-size: 0.68rem;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: #94a3b8;
+    }
+    .finance-fixas-thermo-scale__item--pago .finance-fixas-thermo-scale__label {
+        color: #86efac;
+    }
+    .finance-fixas-thermo-scale__item--pendente .finance-fixas-thermo-scale__label {
+        color: #fca5a5;
+    }
+    .finance-fixas-thermo-scale__pct {
+        font-size: 1.35rem;
+        font-weight: 900;
+        line-height: 1;
+        letter-spacing: -0.02em;
+    }
+    .finance-fixas-thermo-scale__item--pago .finance-fixas-thermo-scale__pct {
+        color: #22c55e;
+    }
+    .finance-fixas-thermo-scale__item--pendente .finance-fixas-thermo-scale__pct {
+        color: #ef4444;
+    }
+    .finance-fixas-thermo-track {
+        position: relative;
+        display: flex;
+        width: 100%;
+        height: 1.55rem;
+        border-radius: 999px;
+        overflow: hidden;
+        background: rgba(15, 23, 42, 0.72);
+        border: 1px solid rgba(148, 163, 184, 0.22);
+        box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35);
+    }
+    .finance-fixas-thermo-seg {
+        height: 100%;
+        min-width: 0;
+        transition: flex-basis 0.55s cubic-bezier(.2,.8,.2,1), width 0.55s cubic-bezier(.2,.8,.2,1);
+    }
+    .finance-fixas-thermo-seg--pago {
+        background: linear-gradient(90deg, #15803d 0%, #22c55e 55%, #4ade80 100%);
+        box-shadow: inset 0 0 0 1px rgba(187, 247, 208, 0.25);
+    }
+    .finance-fixas-thermo-seg--pendente {
+        background: linear-gradient(90deg, #f87171 0%, #ef4444 45%, #b91c1c 100%);
+        box-shadow: inset 0 0 0 1px rgba(254, 202, 202, 0.22);
+    }
+    .finance-fixas-thermo-meta {
+        display: flex;
+        justify-content: space-between;
+        gap: 0.75rem;
+        margin-top: 0.55rem;
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: #94a3b8;
+    }
+    .finance-fixas-thermo-meta__pago {
+        color: #86efac;
+    }
+    .finance-fixas-thermo-meta__pendente {
+        color: #fca5a5;
+        text-align: right;
+    }
+    .finance-despesas-fixas-grid {
+        display: none;
+    }
+    .finance-table-scroll .module-table {
+        min-width: 640px;
+        width: max-content;
+        table-layout: auto;
+    }
+    .finance-table-scroll {
+        max-height: min(78dvh, calc((14 * 2.35rem) + 2rem));
+    }
+    .finance-table-scroll .module-table th,
+    .finance-table-scroll .module-table td {
+        overflow: visible;
+        text-overflow: clip;
+    }
+    .finance-table-scroll .module-table .col-actions {
+        white-space: nowrap;
+    }
+    .finance-table-scroll .module-table .col-actions .app-list-actions {
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0.25rem;
+    }
+    .finance-table-scroll .module-table .col-actions .app-list-actions button {
+        width: 2rem;
+        text-align: center;
+    }
+    .finance-table-scroll .finance-desc-text {
+        max-width: none;
+    }
+}
+.finance-desc-text {
+    display: inline-block;
+    vertical-align: middle;
+    max-width: 100%;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    font-size: 0.96rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+}
+@media (max-width: 768px) {
+    .finance-desc-text {
+        max-width: none;
+    }
+}

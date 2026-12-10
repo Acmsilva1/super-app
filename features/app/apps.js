@@ -1,0 +1,310 @@
+import { escapeHtml } from './shared.js';
+
+/** Métodos do SuperApp: apps. Aplicados ao protótipo em superApp.js. */
+export const appsMethods = {
+  async loadApps() {
+      try {
+          const response = await fetch('/api/apps');
+          if (!response.ok) throw new Error('Falha ao carregar aplica??es');
+          const data = await response.json();
+          this.apps = Array.isArray(data) ? data : (data.apps || []);
+          this.renderApps();
+          if (this._hadUiSession) {
+              this.restoreUiStateAfterAppsLoaded();
+          } else {
+              this.returnHome();
+          }
+      } catch (error) {
+          console.error('Erro ao carregar aplica??es:', error);
+          this.apps = [];
+          this.renderApps();
+          if (!this._hadUiSession) this.returnHome();
+      }
+  },
+
+  async loadStatistics() {
+      try {
+          const response = await fetch('/api/statistics');
+          if (!response.ok) throw new Error('Falha ao carregar estat?sticas');
+          const data = await response.json();
+          this.statistics = { ...data, openApps: this.openWindows.size };
+      } catch (error) {
+          console.error('Erro ao carregar estat?sticas:', error);
+          this.statistics = { totalApps: 0, activeApps: 0, betaApps: 0, openApps: this.openWindows.size };
+      }
+  },
+
+  async loadRoadmap() {
+      try {
+          const response = await fetch('/api/roadmap');
+          if (!response.ok) throw new Error('Falha ao carregar roadmap');
+          const data = await response.json();
+          this.roadmap = Array.isArray(data) ? data : (data.roadmap || []);
+          this.renderRoadmap();
+      } catch (error) {
+          console.error('Erro ao carregar roadmap:', error);
+          this.roadmap = [];
+          this.renderRoadmap();
+      }
+  },
+
+  renderApps() {
+      const container = document.getElementById('appsContainer');
+      const homeOrder = ['financeiro', 'saude', 'lista_compras', 'fluxograma'];
+      const orderOf = (app) => {
+          const idx = homeOrder.indexOf(String(app?.id || ''));
+          return idx === -1 ? homeOrder.length : idx;
+      };
+      const apps = this.apps
+          .filter((app) => !this.isRemovedLegacyApp(app?.id))
+          .sort((a, b) => orderOf(a) - orderOf(b));
+
+      if (apps.length === 0) {
+          container.innerHTML = '<li class="fin-empty">Nenhuma aplicação disponível.</li>';
+          return;
+      }
+
+      container.innerHTML = apps.map((app) => `
+                    <li>
+                        <button type="button" class="home-app-row" data-app-id="${escapeHtml(app.id)}">
+                            <span class="home-app-row__icon"><img src="${escapeHtml(this.getAppCardIconSrc(app))}" alt="" aria-hidden="true" loading="lazy"></span>
+                            <span class="home-app-row__name">${escapeHtml(app.title || 'Aplicação')}</span>
+                            <i class="fas fa-chevron-right home-app-row__chevron" aria-hidden="true"></i>
+                        </button>
+                    </li>
+                `).join('');
+      container.querySelectorAll('[data-app-id]').forEach((btn) => {
+          btn.onclick = () => this.launchApp(btn.dataset.appId);
+      });
+      this.refreshAppApiStatuses();
+  },
+
+  isRemovedLegacyApp(appId) {
+      const id = String(appId || '').toLowerCase();
+      return id === 'vendas';
+  },
+
+  getAppHealthUrl(app) {
+      const explicit = String(app?.health_path || '').trim();
+      if (explicit) return explicit;
+      const map = {
+          financeiro: '/api/financeiro?health=1',
+          lista_compras: '/api/lista-compras?health=1',
+          fluxograma: '/api/fluxograma?health=1',
+          saude: '/api/saude?health=1',
+      };
+      return map[String(app?.id || '')] || '';
+  },
+
+  async refreshAppApiStatuses() {
+      const checks = this.apps.filter((app) => !this.isRemovedLegacyApp(app?.id)).map(async (app) => {
+          const appId = String(app.id || '');
+          const badge = Array.from(document.querySelectorAll('[data-app-status-id]'))
+              .find((node) => node.dataset.appStatusId === appId);
+          if (!badge) return;
+          const url = this.getAppHealthUrl(app);
+          if (!url) {
+              badge.dataset.apiStatus = 'error';
+              badge.textContent = 'API sem rota';
+              badge.title = 'Nenhuma rota de API configurada para este app';
+              return;
+          }
+          badge.dataset.apiStatus = 'checking';
+          badge.textContent = 'Verificando API';
+          try {
+              const controller = new AbortController();
+              const timer = setTimeout(() => controller.abort(), 8000);
+              const res = await fetch(url, { method: 'GET', signal: controller.signal, cache: 'no-store' });
+              clearTimeout(timer);
+              if (!res.ok) throw new Error(`HTTP ${res.status}`);
+              badge.dataset.apiStatus = 'ok';
+              badge.textContent = 'API conectada';
+              badge.title = `Conectado: ${url}`;
+          } catch (err) {
+              badge.dataset.apiStatus = 'error';
+              badge.textContent = 'API com falha';
+              badge.title = `${url} - ${err?.message || 'falha ao conectar'}`;
+          }
+      });
+      await Promise.allSettled(checks);
+  },
+
+  async quickAddFinanceiro(event) {
+      if (event) {
+          event.preventDefault();
+          event.stopPropagation();
+      }
+      if (!this._quickFinanceiroContextEl) {
+          this._quickFinanceiroContextEl = document.createElement('div');
+      }
+      this._quickFinanceiroContextEl.setAttribute('data-mes-ano', this.getMesAnoAtual());
+      this.openFinanceiroModal(this._quickFinanceiroContextEl, { defaultTipo: 'gasto_variado' });
+  },
+
+  async quickAddWater(event) {
+      if (event) {
+          event.preventDefault();
+          event.stopPropagation();
+      }
+      try {
+          const mod = await import('../saude/homeWaterQuick.js?v=2026-10-13-water-quick-v3');
+          await mod.openHomeWaterQuickModal({
+              launchSaude: (intent) => this.openSaudeAt(intent),
+          });
+      } catch (err) {
+          console.error(err);
+          await this.showAlert('Água', 'Não foi possível abrir o registro rápido de água.');
+      }
+  },
+
+  async quickOpenDiet(event) {
+      if (event) {
+          event.preventDefault();
+          event.stopPropagation();
+      }
+      try {
+          const mod = await import('../saude/homeDietQuick.js?v=2026-10-16-diet-profile-picker-v1');
+          await mod.openHomeDietQuickModal({
+              launchSaude: (intent) => this.openSaudeAt(intent),
+          });
+      } catch (err) {
+          console.error(err);
+          await this.showAlert('Dietas', 'Não foi possível abrir o atalho de dietas.');
+      }
+  },
+
+  async quickOpenTraining(event) {
+      event?.preventDefault();
+      event?.stopPropagation();
+      try {
+          const mod = await import('../treino/homeTrainingQuick.js?v=2026-12-02-home-css-v1');
+          await mod.openHomeTrainingQuick({ launchSaude: (intent) => this.openSaudeAt(intent) });
+      } catch (err) {
+          console.error(err);
+          await this.showAlert('Treino', 'Não foi possível abrir o atalho de treino.');
+      }
+  },
+
+  openSaudeAt(intent = null) {
+      this._saudeOpenIntent = intent;
+      const profileId = Number(intent?.profileId);
+      if (Number.isFinite(profileId) && profileId > 0) {
+          this.rememberAppCheckpoint('saude', {
+              view: 'profile-detail',
+              selectedProfileId: profileId,
+              profileScreen: intent.screen || 'hub',
+          });
+      }
+      if (this.openWindows.has('saude')) this.closeWindow('window-saude');
+      this.launchApp('saude');
+  },
+
+  getAppTone(app, idx = 0) {
+      const id = String(app?.id || '').toLowerCase();
+      if (id.includes('fin') || id.includes('despesa')) return 'warm';
+      if (id.includes('saude')) return 'growth';
+      if (id.includes('flux')) return 'energy';
+      return ['cool', 'growth', 'warm', 'energy'][idx % 4];
+  },
+
+  getAppCardIconSrc(app) {
+      const id = String(app?.id || '').toLowerCase();
+      if (id.includes('fin') || id.includes('despesa')) return '/icone%20financeiro.png';
+      if (id.includes('flux')) return '/icone%20fluxograma.png';
+      if (id.includes('lista') || id.includes('compra')) return '/icone%20lista%20de%20compras.png';
+      if (id.includes('saude')) return '/icone%20saude.png';
+      return '/icon-192.png';
+  },
+
+  getMotionHelpers() {
+      const root = window.motion || window.Motion || null;
+      if (!root || typeof root.animate !== 'function') return null;
+      return {
+          animate: root.animate.bind(root),
+          stagger: typeof root.stagger === 'function' ? root.stagger.bind(root) : null
+      };
+  },
+
+  getAppCategoryLabel(app) {
+      const category = String(app?.category || '').trim();
+      if (!category) return 'Geral';
+      return category;
+  },
+
+  getAppStatusLabel(app) {
+      const status = String(app?.status || '').toLowerCase();
+      if (status === 'beta') return 'Beta';
+      if (status === 'open') return 'Aberto';
+      if (status === 'maintenance') return 'Manutencao';
+      return 'Verificando API';
+  },
+
+  getAppPreviewDescription(app) {
+      const text = String(app?.description || '').replace(/\s+/g, ' ').trim();
+      if (!text) return 'Modulo pronto para uso no ecossistema do SUPERAPP.';
+      if (text.length <= 104) return text;
+      return `${text.slice(0, 101).trim()}...`;
+  },
+
+  animateAppCards() {
+      const helpers = this.getMotionHelpers();
+      const cards = document.querySelectorAll('#appsContainer .app-card');
+      if (!cards.length) return;
+      if (!helpers) return;
+      const delayPattern = helpers.stagger ? helpers.stagger(0.04) : 0;
+      helpers.animate(
+          cards,
+          { opacity: [0, 1], y: [18, 0], scale: [0.97, 1], filter: ['blur(2px)', 'blur(0px)'] },
+          { duration: 0.55, delay: delayPattern, easing: 'cubic-bezier(.2,.8,.2,1)' }
+      );
+      cards.forEach((card) => {
+          const icon = card.querySelector('.app-icon-box');
+          const details = card.querySelectorAll('.app-card-title, .app-open-hint');
+          if (icon) {
+              helpers.animate(
+                  icon,
+                  { opacity: [0, 1], scale: [0.82, 1] },
+                  { duration: 0.4, delay: 0.05, easing: 'ease-out' }
+              );
+          }
+          if (details.length) {
+              const detailsDelay = helpers.stagger ? helpers.stagger(0.03, { startDelay: 0.08 }) : 0.12;
+              helpers.animate(
+                  details,
+                  { opacity: [0, 1], y: [8, 0] },
+                  { duration: 0.36, delay: detailsDelay, easing: 'ease-out' }
+              );
+          }
+      });
+  },
+
+  renderRoadmap() {
+      const container = document.getElementById('roadmapContainer');
+      if (!container) return;
+
+      if (this.roadmap.length === 0) {
+          container.innerHTML = `
+                        <div class="roadmap-empty">
+                            <div>
+                                <div class="roadmap-empty-icon">
+                                    <i class="fas fa-map"></i>
+                                </div>
+                                <p class="roadmap-empty-text">Roadmap não carregado</p>
+                                <p class="mt-2" style="font-size: 0.875rem; color: #bfdbfe;">O roadmap será carregado do backend</p>
+                            </div>
+                        </div>
+                    `;
+          return;
+      }
+
+      container.innerHTML = this.roadmap.map(item => `
+                    <div class="timeline-item">
+                        <div class="timeline-indicator">${item.step}</div>
+                        <div class="timeline-content">
+                            <h4>${item.title}</h4>
+                            <p>${item.description}</p>
+                        </div>
+                    </div>
+                `).join('');
+  },
+};

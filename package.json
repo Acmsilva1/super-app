@@ -8,7 +8,7 @@
     "start": "node server.js",
     "version:sync": "node scripts/sync-app-version.cjs",
     "predev": "node scripts/sync-app-version.cjs",
-    "build": "node scripts/sync-app-version.cjs && echo Build complete",
+    "build": "node scripts/sync-app-version.cjs && vite build && echo Build complete",
     "test:security": "node scripts/check-security.mjs && node scripts/check-xss.mjs",
     "test": "npm run test:ux && vitest run --pool threads",
     "test:ux": "node scripts/ux-component-analyst.cjs --path index.html --path api --path features --path lib",
@@ -19,7 +19,8 @@
     "dev:mock": "node scripts/dev.js",
     "preview:local": "node scripts/preview-local.js",
     "dev:real": "node scripts/dev.js --real",
-    "lint:css": "stylelint \"index.html\" \"styles/**/*.css\" \"features/**/*.css\" \"components/**/*.css\" --allow-empty-input"
+    "lint:css": "stylelint \"index.html\" \"styles/**/*.css\" \"features/**/*.css\" \"components/**/*.css\" --allow-empty-input",
+    "build:web": "vite build"
   },
   "dependencies": {
     "@simplewebauthn/server": "^13.3.3",

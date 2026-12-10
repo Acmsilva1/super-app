@@ -1,9 +1,16 @@
-import fs from 'node:fs';
+// @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
+import { adminMethods } from '../../features/app/admin.js';
+import { appSource } from '../helpers/appSource.js';
 
-const html = fs.readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
-const methods = html.slice(html.indexOf('            setAdminAlertChannelState('), html.indexOf('            async loadAdminUsers('));
-const controller = () => new Function(`return new class {${methods}};`)();
+const html = appSource();
+
+vi.mock('../../features/app/shared.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  showAppConfirmation: (...args) => globalThis.showAppConfirmation(...args),
+}));
+
+const controller = () => ({ ...adminMethods });
 
 afterEach(() => vi.unstubAllGlobals());
 

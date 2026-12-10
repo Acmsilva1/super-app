@@ -20,7 +20,7 @@
       createHTML: sanitize,
       createScriptURL(value) {
         const url = new URL(String(value), location.origin);
-        if (url.origin === location.origin && /^\/(?:components|features|lib)\/[^?#]+\.m?js$/.test(url.pathname) && !url.search && !url.hash) return url.href;
+        if (url.origin === location.origin && (/^\/(?:components|features|lib)\/[^?#]+\.m?js$/.test(url.pathname) || url.pathname === '/sw.js') && !url.search && !url.hash) return url.href;
         throw new TypeError('Origem de script não autorizada.');
       },
     });

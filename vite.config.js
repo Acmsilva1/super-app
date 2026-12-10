@@ -81,9 +81,56 @@ function offlineApiPlugin() {
   };
 }
 
+/** Imports com ?v=... (cache busting do modo sem build) apontam para o mesmo arquivo no bundle. */
+function stripVersionQueryPlugin() {
+  return {
+    name: 'superapp-strip-version-query',
+    enforce: 'pre',
+    async resolveId(source, importer, options) {
+      if (!/\?v=[\w.-]+$/.test(source)) return null;
+      return this.resolve(source.replace(/\?v=[\w.-]+$/, ''), importer, { ...options, skipSelf: true });
+    },
+  };
+}
+
+/**
+ * manifest.json e ícones precisam manter o nome (referenciados pelo navegador,
+ * pelo service worker e pelo próprio manifesto): o Vite não deve renomeá-los.
+ */
+const KEEP_NAMES = ['/manifest.json', '/icon-192.png', '/icon-512.png'];
+function keepStableAssetsPlugin() {
+  const token = '/__keep__';
+  return [
+    {
+      name: 'superapp-keep-stable-assets:pre',
+      transformIndexHtml: {
+        order: 'pre',
+        handler: (html) => KEEP_NAMES.reduce((out, name) => out.split(`href="${name}"`).join(`href="${token}${name}"`), html),
+      },
+    },
+    {
+      name: 'superapp-keep-stable-assets:post',
+      transformIndexHtml: {
+        order: 'post',
+        handler: (html) => html.split(token).join(''),
+      },
+    },
+  ];
+}
+
 export default defineConfig({
   root,
-  plugins: [offlineApiPlugin()],
+  plugins: [stripVersionQueryPlugin(), ...keepStableAssetsPlugin(), offlineApiPlugin()],
+  publicDir: false,
+  build: {
+    outDir: 'dist',
+    emptyOutDir: true,
+    manifest: true,
+    sourcemap: false,
+    target: 'es2022',
+    modulePreload: { polyfill: false },
+    rollupOptions: { input: path.join(root, 'index.html') },
+  },
   server: {
     host: '127.0.0.1',
     fs: {

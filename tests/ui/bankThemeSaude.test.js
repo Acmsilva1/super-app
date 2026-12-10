@@ -2,9 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import { appSource } from '../helpers/appSource.js';
 const root = path.resolve(import.meta.dirname, '../..');
 const bankTheme = fs.readFileSync(path.join(root, 'styles/bank-theme.css'), 'utf8');
-const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const indexHtml = appSource();
 
 describe('bank-theme — janela do Saúde', () => {
   it('aplica estilos de header/título/botão/conteúdo só nos filhos corretos', () => {

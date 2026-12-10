@@ -1,13 +1,14 @@
+// @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { appSource, method } from '../helpers/appSource.js';
+import { renderItemRow } from '../../features/lista_compras/view.js';
+import { createListaComprasStore } from '../../features/lista_compras/store.js';
 
-const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
-const css = readFileSync(new URL('../../styles/bank-theme.css', import.meta.url), 'utf8');
+const html = appSource();
+const css = readFileSync(resolve(import.meta.dirname, '../../styles/bank-theme.css'), 'utf8');
 
-function method(name, next) {
-  const pattern = (n) => new RegExp(`            (?:async )?${n}\\(`);
-  return html.slice(html.search(pattern(name)), html.search(pattern(next)));
-}
 
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({
   '&': '&amp;',
@@ -24,13 +25,7 @@ afterEach(() => {
 
 describe('lista de compras — tags e confirmações', () => {
   it('cola a quantidade ao nome e renderiza categoria como tag colorida', () => {
-    const rowMethod = method('renderListaComprasItemRow', 'renderListaComprasContent');
-    const slugMethod = method('getListaComprasCategoriaSlug', 'getListaComprasQtyTag');
-    const qtyMethod = method('getListaComprasQtyTag', 'getListaComprasItemMeta');
-    const metaMethod = method('getListaComprasItemMeta', 'renderListaComprasItemRow');
-    const compradoMethod = 'isListaComprasComprado(val){return Boolean(val);}';
-    const app = new Function('escapeHtml', `return new class {${compradoMethod}${slugMethod}${qtyMethod}${metaMethod}${rowMethod}};`)(escapeHtml);
-    const htmlRow = app.renderListaComprasItemRow({
+    const htmlRow = renderItemRow({
       id: 7,
       item: 'Arroz',
       quantidade: 2,
@@ -78,12 +73,12 @@ describe('lista de compras — tags e confirmações', () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true })));
     vi.stubGlobal('showAppConfirmation', vi.fn());
 
-    const el = {
-      _listaComprasRows: [
-        { id: 1, categoria: 'Feira', posicao: 1 },
-        { id: 2, categoria: 'Essencial', posicao: 2 }
-      ]
-    };
+    app.stores = { listaCompras: createListaComprasStore() };
+    app.stores.listaCompras.set({ rows: [
+      { id: 1, categoria: 'Feira', posicao: 1 },
+      { id: 2, categoria: 'Essencial', posicao: 2 }
+    ] });
+    const el = {};
     await app.submitListaAgrupar(el);
     expect(app.showConfirm).toHaveBeenCalledWith(
       'Agrupar itens',

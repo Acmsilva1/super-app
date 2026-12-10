@@ -3,6 +3,9 @@ import request from 'supertest';
 import { createApp } from '../../server.js';
 import { readFileSync } from 'node:fs';
 
+// Este arquivo cobre o modo código-fonte; o build com hash é testado em serverDist.test.js.
+process.env.SERVE_SOURCE = 'true';
+
 describe('server.js (producao)', () => {
   const app = createApp();
 

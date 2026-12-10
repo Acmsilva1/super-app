@@ -29,6 +29,12 @@ function loadEnvFile(fileName) {
 
 const PUBLIC_ROOT_FILES = new Set(['index.html', 'offline.html', 'sw.js', 'manifest.json', 'app-version.json']);
 const PUBLIC_DIRS = ['styles', 'features', 'components', 'backgrounds'];
+/** Saída do `vite build` (bundles com hash). Sem ela, o app roda direto dos fontes. */
+// Resolvido a cada createApp(): os testes apontam para um build temporário.
+const distDir = () => process.env.SUPERAPP_DIST_DIR || path.join(__dirname, 'dist');
+function hasBuiltFront() {
+  return process.env.SERVE_SOURCE !== 'true' && fs.existsSync(path.join(distDir(), 'index.html'));
+}
 /** Único módulo de `lib/` consumido pelo browser (servido ao navegador, sem expor auth/service-role). */
 const CLIENT_LIB_FILES = new Set(['uiConfirmation.js']);
 const NO_CACHE_FILES = new Set(['index.html', 'sw.js', 'app-version.json']);
@@ -187,6 +193,17 @@ export function createApp({ readinessProbe = createReadinessProbe() } = {}) {
     }
   });
 
+  const builtFront = hasBuiltFront();
+  if (builtFront) {
+    // Arquivos com hash no nome nunca mudam: cache longo e imutável.
+    app.use('/assets', express.static(path.join(distDir(), 'assets'), {
+      dotfiles: 'ignore',
+      index: false,
+      immutable: true,
+      maxAge: '1y',
+    }));
+  }
+
   for (const dir of PUBLIC_DIRS) {
     app.use(`/${dir}`, express.static(path.join(__dirname, dir), {
       dotfiles: 'ignore',
@@ -206,7 +223,7 @@ export function createApp({ readinessProbe = createReadinessProbe() } = {}) {
 
   app.get('/', (req, res) => {
     setStaticHeaders(res, 'index.html');
-    res.sendFile(path.join(__dirname, 'index.html'));
+    res.sendFile(path.join(builtFront ? distDir() : __dirname, 'index.html'));
   });
 
   app.get('/:file', (req, res, next) => {

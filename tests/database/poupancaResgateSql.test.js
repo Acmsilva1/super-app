@@ -3,10 +3,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
+import { appSource } from '../helpers/appSource.js';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const migration = fs.readFileSync(path.join(root, 'migration/20260925_add_resgate_poupanca.sql'), 'utf8');
 const rollback = fs.readFileSync(path.join(root, 'migration/rollback/20260925_remove_resgate_poupanca.sql'), 'utf8');
-const ui = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const ui = appSource();
 
 describe('resgate da poupanca', () => {
   it('adiciona motivo e registra o movimento como valor negativo', () => {

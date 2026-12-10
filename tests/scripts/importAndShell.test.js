@@ -1,8 +1,7 @@
 import fs from 'node:fs';
-import crypto from 'node:crypto';
-import crypto from 'node:crypto';
-import vm from 'node:vm';
-import {execFileSync} from 'node:child_process';
+import path from 'node:path';
+import {execFile,execFileSync} from 'node:child_process';
+import {promisify} from 'node:util';
 import {describe,it,expect} from 'vitest';
 import {CONTENT_SECURITY_POLICY} from '../../lib/securityHeaders.js';
 import request from 'supertest';
@@ -20,15 +19,14 @@ describe('Carregamento da API e shell',()=>{
     const result=execFileSync(process.execPath,['--input-type=module','-e',script],{cwd:process.cwd(),env:{...process.env,OFFLINE_DEV:'true',NODE_ENV:'test'},encoding:'utf8'});
     expect(Number(result.trim())).toBe(fs.readdirSync('api', { recursive: true }).filter(f => f.endsWith('.js')).length);
   });
-  it('scripts inline possuem sintaxe valida sem executar o navegador',()=>{
+  it('index.html não tem script inline e todo o JS do app tem sintaxe válida',async()=>{
     const html=fs.readFileSync('index.html','utf8');
-    let count=0;
-    for(const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)){
-      if(!match[1].trim())continue;new vm.Script(match[1]);count++;
-    }
-    expect(count).toBeGreaterThan(0);
-  });
-  it('servidor entrega CSP com hashes calculados do index.html e demais headers de segurança',async()=>{
+    expect([...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].filter(m=>m[1].trim())).toEqual([]);
+    const files=[...fs.readdirSync('features/app').map(f=>path.join('features/app',f)),...['error-reporter','launch-mark','header-repaint'].map(n=>`components/${n}.js`)];
+    expect(files.length).toBeGreaterThan(10);
+    await Promise.all(files.map(file=>promisify(execFile)(process.execPath,['--check',file])));
+  },60000);
+  it('servidor entrega a CSP sem hashes (nenhum script inline) e demais headers de segurança',async()=>{
     const app=createApp();
     for(const route of ['/','/sw.js','/manifest.json']){
       const res=await request(app).get(route);
@@ -39,10 +37,11 @@ describe('Carregamento da API e shell',()=>{
       expect(res.headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
       expect(res.headers['permissions-policy']).toBe('camera=(), microphone=(), geolocation=()');
     }
-    const html=fs.readFileSync('index.html','utf8').replace(/\r\n?/g,'\n');
-    const inline=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].filter(m=>m[1].trim());
-    expect(inline.length).toBeGreaterThan(0);
-    for(const m of inline)expect(CONTENT_SECURITY_POLICY).toContain("'sha256-"+crypto.createHash('sha256').update(m[1]).digest('base64')+"'");
+    expect(CONTENT_SECURITY_POLICY).toMatch(/script-src 'self'(?: 'sha256-[^']+')*;/);
+    expect(CONTENT_SECURITY_POLICY).not.toContain("'unsafe-inline'; script-src-attr");
+    const scriptSrc=CONTENT_SECURITY_POLICY.split(';').find(part=>part.trim().startsWith('script-src '));
+    expect(scriptSrc).not.toContain('unsafe-inline');
+    expect(scriptSrc).not.toContain('sha256-');
   });
   it('servidor mantém cache e content-type do PWA',async()=>{
     const app=createApp();

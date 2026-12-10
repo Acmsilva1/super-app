@@ -31,3 +31,4 @@ db
 dev-server.js
 docker-compose*.yml
 Dockerfile
+dist

@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
-import vm from 'node:vm';
 import { JSDOM } from 'jsdom';
 import { CONTENT_SECURITY_POLICY } from '../lib/securityHeaders.js';
 const dom = new JSDOM('<div id="target"></div>', { runScripts: 'outside-only', url: 'https://super-app-go.duckdns.org' });
@@ -26,8 +25,13 @@ target.firstChild.outerHTML = payloads[0];
 assert.equal(target.querySelectorAll('[onerror]').length, 0);
 assert.throws(() => window.document.write('unsafe'), /bloqueado/);
 const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-for (const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) if(match[1].trim()) new vm.Script(match[1]);
-assert.ok(!/\bon(?:click|change|input|submit|error)\s*=\s*["']/.test(html));
+// Nenhum script inline: todo o JS vem de arquivos (a CSP não precisa de hashes).
+const inlineScripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].filter(match => match[1].trim());
+assert.equal(inlineScripts.length, 0, 'index.html não pode ter <script> inline');
+// Sem handlers inline na marcação nem nos templates do app (antes inline no index.html).
+const appDir = new URL('../features/app/', import.meta.url);
+const markup = [html, ...fs.readdirSync(appDir).filter(name => name.endsWith('.js')).map(name => fs.readFileSync(new URL(name, appDir), 'utf8'))].join('\n');
+assert.ok(!/\bon(?:click|change|input|submit|error)\s*=\s*["']/.test(markup));
 const scriptDirective = CONTENT_SECURITY_POLICY.split(';').find(d => d.trim().startsWith('script-src '));
 assert.ok(!scriptDirective.includes('unsafe-inline')); assert.ok(!scriptDirective.includes('unsafe-eval'));
 assert.ok(CONTENT_SECURITY_POLICY.includes("script-src-attr 'none'"));

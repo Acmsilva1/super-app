@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const html = fs.readFileSync(path.resolve('index.html'), 'utf8');
+import { appSource } from '../helpers/appSource.js';
+const html = appSource();
 
 describe('splash screen de abertura', () => {
     it('usa a arte principal ao fundo e exibe progresso', () => {

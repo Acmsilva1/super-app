@@ -1,14 +1,9 @@
-import { readFileSync } from 'node:fs';
+// @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
+import { SuperApp } from '../../features/app/core.js';
+import { SuperAppAuth } from '../../features/app/auth.js';
 
-const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
-const shell = html.slice(html.indexOf('class SuperApp'));
-function method(name) {
-  const start = shell.search(new RegExp(`^            (?:async )?${name}\\(`, 'm'));
-  const rest = shell.slice(start);
-  const end = rest.slice(1).search(/^            (?:async )?\w+\(/m) + 1;
-  return new Function(`return ({${rest.slice(0, end)}})` )()[name];
-}
+const method = (name) => SuperApp.prototype[name];
 const deferred = () => {
   let resolve;
   const promise = new Promise(done => { resolve = done; });
@@ -19,7 +14,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.useRealTimers(
 it('libera a abertura após os apps mesmo com todas as cargas secundárias pendentes', async () => {
   const apps = deferred(), secondary = deferred();
   vi.stubGlobal('history', {});
-  vi.stubGlobal('SuperAppAuth', { init: async () => true });
+  vi.spyOn(SuperAppAuth, 'init').mockResolvedValue(true);
   const app = {
     loadData: method('loadData'), loadBackgroundData: method('loadBackgroundData'),
     loadApps: () => apps.promise, loadStatistics: () => secondary.promise,
