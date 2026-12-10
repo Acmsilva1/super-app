@@ -118,6 +118,71 @@ describe('rolagem compartilhada de listas', () => {
     expect(css).toMatch(/overscroll-behavior: contain/);
     expect(css).toMatch(/-webkit-overflow-scrolling: touch/);
     expect(css).toMatch(/max-height: var\(--list-pager-max-h, none\)/);
+    expect(css).toContain('calc(100dvh - var(--list-pager-offset, 0px))');
+    expect(css).toContain('max(var(--list-pager-min-h, 0px)');
+  });
+});
+
+describe('caixa cabe no espaço acima do rodapé fixo', () => {
+  const originalHeight = window.innerHeight;
+
+  function mountScreen({ count = 45, viewHeight, footerTop, overflow = 0 }) {
+    window.innerHeight = viewHeight;
+    document.body.innerHTML = `<div class="app-window"><div class="window-content" style="overflow-y: auto"><ul class="fin-list" data-paginate="fin-extrato" data-paginate-context="2026-12">${
+      Array.from({ length: count }, (_, i) => `<li data-n="${i + 1}">Item ${i + 1}</li>`).join('')
+    }</ul></div><div class="fin-footer" style="position: fixed">Total</div></div>`;
+    const scroller = document.querySelector('.window-content');
+    const list = document.querySelector('[data-paginate]');
+    const footer = document.querySelector('.fin-footer');
+    layout(list);
+    const rowsBox = list.getBoundingClientRect;
+    list.getBoundingClientRect = () => ({ ...rowsBox(), left: 0, right: 400, height: 10 * ROW });
+    list.getClientRects = () => [list.getBoundingClientRect()];
+    footer.getBoundingClientRect = () => ({ top: footerTop, bottom: viewHeight, height: viewHeight - footerTop, left: 0, right: 1000 });
+    scroller.getBoundingClientRect = () => ({ top: 50, bottom: viewHeight, height: viewHeight - 50 });
+    Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: viewHeight - 50 });
+    Object.defineProperty(scroller, 'scrollHeight', { configurable: true, value: viewHeight - 50 + overflow });
+    return list;
+  }
+
+  beforeEach(() => { window.innerHeight = originalHeight; });
+
+  it('com espaço sobrando mantém as 10 linhas, sem deslocamento', () => {
+    const list = mountScreen({ viewHeight: 768, footerTop: 700 });
+    applyListPagination(list);
+    expect(list.style.getPropertyValue('--list-pager-max-h')).toBe(`${10 * ROW}px`);
+    expect(list.style.getPropertyValue('--list-pager-offset')).toBe('');
+  });
+
+  it('em tela baixa a caixa termina acima do rodapé fixo com margem', () => {
+    const list = mountScreen({ viewHeight: 500, footerTop: 440 });
+    applyListPagination(list);
+    const available = 440 - 100 - pager.LIST_FIT_MARGIN;
+    expect(list.style.getPropertyValue('--list-pager-offset')).toBe(`${500 - available}px`);
+  });
+
+  it('desconta o que sobra abaixo da lista para a página não ganhar segunda rolagem', () => {
+    const list = mountScreen({ viewHeight: 600, footerTop: 540, overflow: 90 });
+    applyListPagination(list);
+    const available = 10 * ROW - 90;
+    expect(list.style.getPropertyValue('--list-pager-offset')).toBe(`${600 - available}px`);
+  });
+
+  it('define altura mínima de 3 linhas para telas muito baixas', () => {
+    const list = mountScreen({ viewHeight: 300, footerTop: 260 });
+    applyListPagination(list);
+    expect(list.style.getPropertyValue('--list-pager-min-h')).toBe(`${3 * ROW}px`);
+  });
+
+  it('lista curta não recebe nenhuma variável de ajuste', () => {
+    const list = mountScreen({ count: 8, viewHeight: 400, footerTop: 340 });
+    applyListPagination(list);
+    expect(list.style.getPropertyValue('--list-pager-offset')).toBe('');
+    expect(list.style.getPropertyValue('--list-pager-min-h')).toBe('');
+  });
+
+  it('o financeiro não reserva espaço do rodapé duas vezes', () => {
+    expect(read('../../index.html')).toContain('.finance-module-shell:has(> .fin-footer) {\n            padding-bottom: 0;');
   });
 });
 
