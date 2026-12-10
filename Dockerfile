@@ -21,7 +21,7 @@ RUN chmod +x /app/scripts/docker-entrypoint.sh \
 USER node
 EXPOSE 3000
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=7s --start-period=15s --retries=3 \
   CMD wget -qO- http://127.0.0.1:3000/readyz || exit 1
 
 ENTRYPOINT ["/app/scripts/docker-entrypoint.sh"]

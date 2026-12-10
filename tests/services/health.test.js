@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { checkDatabase, checkRedis, runReadinessChecks, createReadinessProbe } from '../../lib/health.js';
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  checkDatabase, checkRedis, runReadinessChecks, createReadinessProbe, DB_CHECK_TIMEOUT_MS, REDIS_CHECK_TIMEOUT_MS,
+} from '../../lib/health.js';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
 function fakeClient(result, { delayMs = 0 } = {}) {
   const query = {
@@ -70,5 +77,50 @@ describe('runReadinessChecks', () => {
     t = 6000;
     await probe();
     expect(run).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('readiness: timeouts', () => {
+  it('banco tolera 5 s e redis segue curto', () => {
+    expect(DB_CHECK_TIMEOUT_MS).toBe(5000);
+    expect(REDIS_CHECK_TIMEOUT_MS).toBe(2000);
+  });
+
+  it('banco lento (3 s) não vira timeout com o padrão', async () => {
+    vi.useFakeTimers();
+    try {
+      const pending = checkDatabase({ getClient: () => fakeClient({ error: null }, { delayMs: 3000 }) });
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(await pending).toBe('ok');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('banco travado estoura só depois de 5 s', async () => {
+    vi.useFakeTimers();
+    try {
+      const pending = checkDatabase({ getClient: () => fakeClient({ error: null }, { delayMs: 60_000 }) });
+      const outcome = pending.then(() => 'resolved', (err) => err.message);
+      await vi.advanceTimersByTimeAsync(DB_CHECK_TIMEOUT_MS - 100);
+      let settled = false;
+      outcome.then(() => { settled = true; });
+      await Promise.resolve();
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(await outcome).toMatch(/db_timeout/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('timeout do HEALTHCHECK do container é maior que o check do banco', () => {
+    const minSeconds = Math.ceil(DB_CHECK_TIMEOUT_MS / 1000) + 1;
+    const dockerfile = readFileSync(resolve(root, 'Dockerfile'), 'utf8');
+    const dockerTimeout = Number(dockerfile.match(/HEALTHCHECK[^\n]*--timeout=(\d+)s/)[1]);
+    expect(dockerTimeout).toBeGreaterThanOrEqual(minSeconds);
+    const compose = readFileSync(resolve(root, 'docker-compose.yml'), 'utf8');
+    const block = compose.match(/readyz"\][\s\S]*?timeout:\s*(\d+)s/);
+    expect(Number(block[1])).toBeGreaterThanOrEqual(minSeconds);
   });
 });
