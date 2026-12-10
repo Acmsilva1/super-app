@@ -1,6 +1,6 @@
 import { obterFinanceiroMes } from '../lib/financeiroShared.js';
 import { requireUser } from '../lib/auth.js';
-import { supabase } from '../lib/supabase.js';
+import { financeiroRepository } from '../lib/financeiro/repository.js';
 import { json } from '../lib/http.js';
 
 function isMissingViewError(error) {
@@ -12,15 +12,11 @@ function isMissingViewError(error) {
 
 async function obterCategoriasAno(ano, context = {}) {
   if (process.env.OFFLINE_DEV === 'true') return [];
-  const query = supabase
+  const { data, error } = await financeiroRepository(context)
     .from('vw_financeiro_categoria_anual')
     .select('categoria,valor_total,quantidade_lancamentos,media_lancamento,ranking_maior,ranking_menor')
     .eq('ano', ano)
     .order('ranking_maior', { ascending: true });
-
-  if (context.userId) query.eq('user_id', context.userId);
-
-  const { data, error } = await query;
   if (error) {
     if (isMissingViewError(error)) return [];
     throw error;

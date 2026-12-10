@@ -24,8 +24,11 @@ function createApp(handler) {
 }
 
 function createDespesaFixaParceladaTableMock({ currentRow, updatedRow = null, futureRows = [] }) {
-  const select = vi.fn((fields) => ({
+  const select = vi.fn((fields) => {
+    const chain = {
     eq: vi.fn((column, value) => {
+      // Filtro de dono aplicado pelo repositório (lib/repository/ownedTable.js).
+      if (column === 'user_id') return chain;
       if (column === 'id') {
         const obj = {
           eq: vi.fn(() => obj),
@@ -46,7 +49,9 @@ function createDespesaFixaParceladaTableMock({ currentRow, updatedRow = null, fu
       }
       throw new Error(`Filtro inesperado em select: ${column}`);
     }),
-  }));
+    };
+    return chain;
+  });
 
   const update = vi.fn((payload) => {
     const obj = {
@@ -73,10 +78,15 @@ function createDespesaFixaParceladaTableMock({ currentRow, updatedRow = null, fu
     res.in = vi.fn(() => res);
     return res;
   });
-  const deleteFn = vi.fn(() => ({
-    eq: deleteEq,
-    in: deleteIn,
-  }));
+  const deleteOwnerEq = vi.fn();
+  const deleteFn = vi.fn(() => {
+    const chain = {
+      // O repositório aplica o filtro de dono antes dos filtros do serviço.
+      eq: (column, value) => (column === 'user_id' ? (deleteOwnerEq(column, value), chain) : deleteEq(column, value)),
+      in: deleteIn,
+    };
+    return chain;
+  });
 
   return {
     select,
@@ -84,6 +94,7 @@ function createDespesaFixaParceladaTableMock({ currentRow, updatedRow = null, fu
     delete: deleteFn,
     deleteEq,
     deleteIn,
+    deleteOwnerEq,
   };
 }
 
@@ -467,6 +478,7 @@ describe('API do financeiro', () => {
 
     expect(res.status).toBe(200);
     expect(tableMock.deleteEq).toHaveBeenCalledWith('id', 202);
+    expect(tableMock.deleteOwnerEq).toHaveBeenCalledWith('user_id', expect.any(String));
     expect(tableMock.deleteIn).toHaveBeenCalledWith('id', [303, 404]);
     expect(res.body.ok).toBe(true);
   });
