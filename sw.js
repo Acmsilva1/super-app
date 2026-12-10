@@ -11,7 +11,7 @@
  * - /api/ e /app-version.json: sempre rede. Dados pessoais nunca entram no CacheStorage;
  *   o último estado das telas fica no próprio app (features/app/offlineData.js).
  */
-const CACHE_VERSION = 'app-1.10.3-202612101248';
+const CACHE_VERSION = 'app-1.10.3-202612101606';
 const CACHE_NAME = 'superapp-' + CACHE_VERSION;
 const SHELL_URL = '/';
 const OFFLINE_URL = '/offline.html';

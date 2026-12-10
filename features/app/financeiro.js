@@ -1,6 +1,6 @@
 import { escapeHtml, showAppConfirmation } from './shared.js';
 import { SuperAppAuth } from './auth.js';
-import { renderFixasList, renderRowActions, splitFixas } from '../financeiro/fixasView.js';
+import { fixaStatusOptimisticPatch, fixaStatusServerPatch, renderFixasList, renderRowActions, splitFixas } from '../financeiro/fixasView.js';
 import { patchFixaRowInDom } from '../financeiro/fixasPatch.js';
 
 /** Métodos do SuperApp: financeiro. Aplicados ao protótipo em superApp.js. */
@@ -1720,10 +1720,9 @@ export const financeiroMethods = {
       const nextStatus = String(statusAtual || '').toLowerCase() === 'pago' ? 'pendente' : 'pago';
       const operationKey = `fixa:${id}`;
       if (!this.stores.financeiro.beginPending(operationKey)) return;
-      const rollback = this.applyFinanceiroFixedRowOptimistic(el, id, {
-          status: nextStatus,
-          ...(nextStatus === 'pago' ? { pendente_mes: false } : {}),
-      });
+      const currentRow = (this.stores.financeiro.state.data?.tabelas?.despesas_fixas || [])
+          .find((row) => String(row?.id) === String(id));
+      const rollback = this.applyFinanceiroFixedRowOptimistic(el, id, fixaStatusOptimisticPatch(currentRow, nextStatus));
       const operation = this.beginFinanceiroOperation({ kind: 'alterar_status', section: 'data', label: 'Alterar status da despesa fixa' });
       this.runFinanceiroBackgroundOperation({
           operation,
@@ -1740,7 +1739,15 @@ export const financeiroMethods = {
               },
               errorMessage: 'Erro ao atualizar status',
           },
-          onSuccess: () => this.stores.financeiro.endPending(operationKey),
+          onSuccess: (saved) => {
+              // O servidor decide a pendência do mês ao desmarcar; alinha a linha se divergiu.
+              const reconcile = fixaStatusServerPatch(
+                  (this.stores.financeiro.state.data?.tabelas?.despesas_fixas || []).find((row) => String(row?.id) === String(id)),
+                  saved,
+              );
+              if (reconcile) this.applyFinanceiroFixedRowOptimistic(el, id, reconcile);
+              this.stores.financeiro.endPending(operationKey);
+          },
           onFailure: () => {
               rollback?.();
               this.stores.financeiro.endPending(operationKey);

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import {
-  fixaSide, fixasSummary, isPago, renderFixaRow, renderFixasList, splitFixas,
+  fixaSide, fixaStatusOptimisticPatch, fixaStatusServerPatch, fixasSummary, isPago, renderFixaRow, renderFixasList, splitFixas,
 } from '../../features/financeiro/fixasView.js';
 import { patchFixaRowInDom } from '../../features/financeiro/fixasPatch.js';
 import { escapeHtml } from '../../features/app/shared.js';
@@ -161,5 +161,34 @@ describe('patchFixaRowInDom (atualização parcial do toggle Pago)', () => {
     expect(patchFixaRowInDom(root, fixas(), 99, deps)).toBe(false);
     expect(patchFixaRowInDom(root, null, 1, deps)).toBe(false);
     expect(root.innerHTML).toBe(before);
+  });
+});
+
+describe('fixaStatusOptimisticPatch / fixaStatusServerPatch', () => {
+  it('pagar guarda a pendência e desmarcar devolve (com a coluna)', () => {
+    const base = { id: 1, status: 'pendente', pendente_mes: true, pendente_mes_anterior: null };
+    const pagar = fixaStatusOptimisticPatch(base, 'pago');
+    expect(pagar).toEqual({ status: 'pago', pendente_mes: false, pendente_mes_anterior: true });
+    const pago = { ...base, ...pagar };
+    expect(fixaStatusOptimisticPatch(pago, 'pendente')).toEqual({ status: 'pendente', pendente_mes: true, pendente_mes_anterior: null });
+  });
+
+  it('sem pendência anterior volta sem pendência', () => {
+    const base = { id: 2, status: 'pendente', pendente_mes: false, pendente_mes_anterior: null };
+    const pago = { ...base, ...fixaStatusOptimisticPatch(base, 'pago') };
+    expect(fixaStatusOptimisticPatch(pago, 'pendente')).toEqual({ status: 'pendente', pendente_mes: false, pendente_mes_anterior: null });
+  });
+
+  it('linha sem a coluna mantém o comportamento antigo', () => {
+    expect(fixaStatusOptimisticPatch({ status: 'pendente', pendente_mes: true }, 'pago')).toEqual({ status: 'pago', pendente_mes: false });
+    expect(fixaStatusOptimisticPatch({ status: 'pago', pendente_mes: false }, 'pendente')).toEqual({ status: 'pendente' });
+  });
+
+  it('resposta do servidor só corrige o que divergiu', () => {
+    const local = { status: 'pendente', pendente_mes: false };
+    expect(fixaStatusServerPatch(local, { status: 'pendente', pendente_mes: true, pendente_mes_anterior: null }))
+      .toEqual({ pendente_mes: true, pendente_mes_anterior: null });
+    expect(fixaStatusServerPatch({ status: 'pago', pendente_mes: false }, { status: 'pago', pendente_mes: false })).toBeNull();
+    expect(fixaStatusServerPatch(local, null)).toBeNull();
   });
 });

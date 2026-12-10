@@ -110,3 +110,34 @@ export function fixasSummary(rows, money) {
     pendenteLabel: `Pendente ${money(totalPendente)}`,
   };
 }
+
+const ANTERIOR = 'pendente_mes_anterior';
+
+/**
+ * Patch otimista do botão Pago/Pendente. Ao pagar, guarda a pendência do mês
+ * (quando a linha já traz a coluna); ao desmarcar, devolve a pendência guardada.
+ */
+export function fixaStatusOptimisticPatch(row, nextStatus) {
+  const hasMemory = Boolean(row) && ANTERIOR in row;
+  if (nextStatus === 'pago') {
+    const patch = { status: 'pago', pendente_mes: false };
+    if (hasMemory && !isPago(row)) patch[ANTERIOR] = isPendenteMes(row);
+    return patch;
+  }
+  const patch = { status: 'pendente' };
+  if (hasMemory && isPago(row)) {
+    patch.pendente_mes = asBool(row[ANTERIOR]);
+    patch[ANTERIOR] = null;
+  }
+  return patch;
+}
+
+/** Campos em que a resposta do servidor diverge da linha local, ou null se nada mudou. */
+export function fixaStatusServerPatch(row, saved) {
+  if (!row || !saved || typeof saved !== 'object') return null;
+  const patch = {};
+  if (saved.status !== undefined && String(saved.status).toLowerCase() !== String(row.status || '').toLowerCase()) patch.status = saved.status;
+  if (saved.pendente_mes !== undefined && asBool(saved.pendente_mes) !== isPendenteMes(row)) patch.pendente_mes = asBool(saved.pendente_mes);
+  if (ANTERIOR in saved && saved[ANTERIOR] !== row[ANTERIOR]) patch[ANTERIOR] = saved[ANTERIOR];
+  return Object.keys(patch).length ? patch : null;
+}
