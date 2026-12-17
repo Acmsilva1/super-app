@@ -28,6 +28,15 @@ describe('resumo mensal compartilhado', () => {
     expect(negativo).toMatch(/Saldo do mês<\/span><span class="fin-kv__value is-neg">/);
   });
 
+  it('mantém o HTML do resumo do hub do Financeiro igual ao anterior', () => {
+    const esperado = '<li class="fin-kv"><span class="fin-kv__label">Receita do mês</span><span class="fin-kv__value is-pos">R$ 28.027,24</span></li>'
+      + '<li class="fin-kv"><span class="fin-kv__label">Despesas fixas</span><span class="fin-kv__value is-neg">R$ 14.779,24</span></li>'
+      + '<li class="fin-kv"><span class="fin-kv__label">Gastos PIX / débito</span><span class="fin-kv__value is-neg">R$ 3.829,77</span></li>'
+      + '<li class="fin-kv"><span class="fin-kv__label">Poupança acumulada</span><span class="fin-kv__value">R$ 9.000,00</span></li>'
+      + '<li class="fin-kv fin-kv--total"><span class="fin-kv__label">Saldo do mês</span><span class="fin-kv__value is-pos">R$ 9.418,23</span></li>';
+    expect(resumoMensalRowsHtml(resumoMensalFromData(dados), money)).toBe(esperado);
+  });
+
   it('escreve o mês por extenso', () => {
     expect(mesAnoExtenso('2026-12')).toBe('Dezembro/2026');
     expect(mesAnoExtenso('2027-03')).toBe('Março/2027');
@@ -79,7 +88,15 @@ describe('card do resumo financeiro na tela inicial', () => {
     expect(host.querySelector('h3').textContent).toBe('Resumo financeiro · Dezembro/2026 (mês atual)');
     const texto = host.textContent.replace(/\s+/g, ' ');
     for (const valor of ['R$ 28.027,24', 'R$ 14.779,24', 'R$ 3.829,77', 'R$ 9.000,00', 'R$ 9.418,23']) expect(texto).toContain(valor);
-    expect(host.querySelector('[data-home-fin-open]')).not.toBeNull();
+    const banner = host.querySelector('.home-fin-banner[data-home-fin-open]');
+    expect(banner).not.toBeNull();
+    expect(texto).not.toContain('Abrir Financeiro');
+    expect(host.querySelector('button')).toBeNull();
+    const hero = banner.querySelector('.home-fin-banner__hero');
+    expect(hero.textContent).toBe('R$ 9.418,23');
+    expect(hero.classList.contains('is-pos')).toBe(true);
+    const itens = [...banner.querySelectorAll('.home-fin-banner__item')].map((li) => li.textContent);
+    expect(itens).toEqual(['Receita do mêsR$ 28.027,24', 'Despesas fixasR$ 14.779,24', 'Gastos PIX / débitoR$ 3.829,77', 'Poupança acumuladaR$ 9.000,00']);
     expect(calls.filter((c) => c.method === 'GET').map((c) => c.url)).toEqual([
       '/api/financeiro?mes_ano=2026-12&secao=data',
       '/api/financeiro?mes_ano=2026-12&secao=poupanca&limit=1',
@@ -104,13 +121,26 @@ describe('card do resumo financeiro na tela inicial', () => {
     expect(host.querySelector('[role="alert"]')).toBeNull();
   });
 
+  it('pinta o saldo negativo de vermelho no banner', async () => {
+    globalThis.fetch = vi.fn((url, init) => {
+      if (init?.method === 'POST') return resposta({ ok: true });
+      return String(url).includes('secao=data') ? resposta({ dashboard: { receitas: 100, despesas_fixas: 250 } }) : resposta({ poupanca: { total: 0 } });
+    });
+    await ctx.refreshHomeFinanceSummary({ force: true });
+    const hero = document.querySelector('.home-fin-banner__hero');
+    expect(hero.textContent).toBe('-R$ 150,00');
+    expect(hero.classList.contains('is-neg')).toBe(true);
+  });
+
   it('avisa quando o mês ainda não tem lançamentos', async () => {
     globalThis.fetch = vi.fn((url, init) => {
       if (init?.method === 'POST') return resposta({ ok: true });
       return String(url).includes('secao=data') ? resposta({ dashboard: {} }) : resposta({ poupanca: { total: 0 } });
     });
     await ctx.refreshHomeFinanceSummary({ force: true });
-    expect(document.getElementById('homeFinanceSummary').textContent).toContain('Sem lançamentos neste mês ainda.');
+    const host = document.getElementById('homeFinanceSummary');
+    expect(host.textContent).toContain('Sem lançamentos neste mês ainda.');
+    expect(host.querySelector('.home-fin-banner__hero').textContent).toBe('R$ 0,00');
   });
 
   it('não repete a busca dentro de 30 s, mas refaz quando o mês vira', async () => {

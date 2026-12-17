@@ -327,9 +327,98 @@ html[data-theme] .home-shell .section-title {
 /* Card do resumo financeiro do mês atual (abaixo dos itens de menu) */
 .home-fin-summary { margin-top: 1.25rem; }
 .home-fin-summary[hidden] { display: none; }
-.home-fin-summary .home-fin-summary__list { cursor: pointer; }
-.home-fin-summary .home-fin-summary__list .fin-empty { cursor: default; }
-.home-fin-summary .fin-link-btn { cursor: pointer; }
+.home-fin-banner {
+    --fin-banner-pos: #7ee2a8;
+    --fin-banner-neg: #ff9e9e;
+    position: relative;
+    overflow: hidden;
+    padding: 1rem 1.1rem 1.1rem;
+    border-radius: 1rem;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background:
+        radial-gradient(120% 140% at 100% 0%, rgba(204, 0, 0, 0.45), transparent 55%),
+        linear-gradient(135deg, #0e1d42 0%, #13306a 55%, #1b4a93 100%);
+    color: #f4f7fc;
+    box-shadow: 0 10px 28px rgba(3, 8, 24, 0.35);
+    font-family: var(--bk-font);
+}
+html[data-theme="dark"] .home-fin-banner {
+    border-color: var(--bk-line);
+    background:
+        radial-gradient(120% 140% at 100% 0%, rgba(255, 61, 61, 0.3), transparent 55%),
+        linear-gradient(135deg, #0a1124 0%, #111f44 60%, #18306a 100%);
+}
+.home-fin-banner::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 4px;
+    background: var(--bk-primary);
+}
+.home-fin-banner[data-home-fin-open] { cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease; }
+.home-fin-banner[data-home-fin-open]:hover { box-shadow: 0 14px 32px rgba(3, 8, 24, 0.45); }
+.home-fin-banner[data-home-fin-open]:active { transform: scale(0.99); }
+.home-fin-banner:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
+html[data-theme] .home-fin-banner .home-fin-banner__label {
+    margin: 0 0 0.6rem;
+    font-family: var(--bk-font);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: rgba(244, 247, 252, 0.78);
+}
+.home-fin-banner__hero-label { margin: 0; font-size: 0.85rem; color: rgba(244, 247, 252, 0.8); }
+.home-fin-banner__hero {
+    margin: 0.1rem 0 0.9rem;
+    font-size: clamp(1.9rem, 7vw, 2.4rem);
+    font-weight: 800;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+}
+.home-fin-banner .is-pos { color: var(--fin-banner-pos); }
+.home-fin-banner .is-neg { color: var(--fin-banner-neg); }
+.home-fin-banner__status { margin: 0 0 0.75rem; font-size: 0.9rem; color: rgba(244, 247, 252, 0.85); }
+.home-fin-banner.is-loading .home-fin-banner__status,
+.home-fin-banner.is-error .home-fin-banner__status { margin-top: 0.4rem; }
+.home-fin-banner__grid {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+}
+.home-fin-banner__item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-width: 0;
+    padding: 0.55rem 0.7rem;
+    border-radius: 0.6rem;
+    background: rgba(255, 255, 255, 0.09);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.home-fin-banner__item-label { font-size: 0.74rem; color: rgba(244, 247, 252, 0.75); }
+.home-fin-banner__item-value { font-size: 0.95rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-fin-banner__retry {
+    min-height: 2.5rem;
+    padding: 0.5rem 1rem;
+    border-radius: 0.6rem;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+.home-fin-banner__retry:hover { background: rgba(255, 255, 255, 0.2); }
+.home-fin-banner__retry:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
+@media (min-width: 600px) {
+    .home-fin-banner { padding: 1.15rem 1.35rem 1.25rem; }
+    .home-fin-banner__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 @media (max-width: 768px) {
     /* Rolagem única: o container inteiro rola, e não só a lista de apps. */
     body.view-apps .home-shell > .container {

@@ -1,5 +1,5 @@
 import { escapeHtml } from './shared.js';
-import { mesAnoExtenso, resumoMensalFromData, resumoMensalRowsHtml } from '../financeiro/resumoMensal.js';
+import { mesAnoExtenso, resumoMensalFromData, resumoMensalItens } from '../financeiro/resumoMensal.js';
 
 /** Métodos do SuperApp: apps. Aplicados ao protótipo em superApp.js. */
 export const appsMethods = {
@@ -102,12 +102,13 @@ export const appsMethods = {
       if (!force && fresh && this._homeFinanceSummaryMes === mesAno) return;
       this._homeFinanceSummaryLoading = true;
       const title = `Resumo financeiro · ${mesAnoExtenso(mesAno)} (mês atual)`;
-      const paint = (listHtml) => {
+      const label = `<h3 class="home-fin-banner__label" id="homeFinanceSummaryTitle">${escapeHtml(title)}</h3>`;
+      const paint = (bannerHtml) => {
           host.hidden = false;
-          host.innerHTML = `<h3 class="section-title" id="homeFinanceSummaryTitle">${escapeHtml(title)}</h3>${listHtml}`;
+          host.innerHTML = bannerHtml;
       };
-      if (this._homeFinanceSummaryMes !== mesAno || !host.querySelector('.home-fin-summary__list')) {
-          paint('<ul class="fin-list home-fin-summary__list" aria-busy="true"><li class="fin-empty" role="status">Carregando resumo…</li></ul>');
+      if (this._homeFinanceSummaryMes !== mesAno || !host.querySelector('.home-fin-banner[data-home-fin-open]')) {
+          paint(`<div class="home-fin-banner is-loading" aria-busy="true">${label}<p class="home-fin-banner__status" role="status">Carregando resumo…</p></div>`);
       }
       try {
           if (!this._homeFinanceMaterialized) this._homeFinanceMaterialized = new Set();
@@ -129,13 +130,21 @@ export const appsMethods = {
           const resumo = resumoMensalFromData({ dashboard: dataRes.dashboard, poupanca: poupancaRes.poupanca });
           const money = (value) => this.formatMoneyBr(Number(value || 0));
           const vazio = !resumo.receitas && !resumo.fixas && !resumo.variadas;
-          paint(`<ul class="fin-list home-fin-summary__list" aria-labelledby="homeFinanceSummaryTitle">${vazio ? '<li class="fin-empty" role="status">Sem lançamentos neste mês ainda.</li>' : ''}${resumoMensalRowsHtml(resumo, money)}<li><button type="button" class="fin-nav-row" data-home-fin-open><span class="fin-nav-row__label">Abrir Financeiro</span><i class="fas fa-chevron-right fin-nav-row__chevron" aria-hidden="true"></i></button></li></ul>`);
+          const itens = resumoMensalItens(resumo);
+          const saldo = itens.pop();
+          const tone = (item) => (item.tone ? ` is-${item.tone}` : '');
+          paint(`<div class="home-fin-banner" data-home-fin-open tabindex="0" title="Abrir Financeiro" aria-labelledby="homeFinanceSummaryTitle">${label}
+                <p class="home-fin-banner__hero-label">${escapeHtml(saldo.label)}</p>
+                <p class="home-fin-banner__hero${tone(saldo)}">${escapeHtml(money(saldo.value))}</p>
+                ${vazio ? '<p class="home-fin-banner__status" role="status">Sem lançamentos neste mês ainda.</p>' : ''}
+                <ul class="home-fin-banner__grid">${itens.map((item) => `<li class="home-fin-banner__item"><span class="home-fin-banner__item-label">${escapeHtml(item.label)}</span><span class="home-fin-banner__item-value${tone(item)}">${escapeHtml(money(item.value))}</span></li>`).join('')}</ul>
+            </div>`);
           this._homeFinanceSummaryAt = Date.now();
           this._homeFinanceSummaryMes = mesAno;
       } catch (error) {
           console.error('Erro ao carregar o resumo financeiro da tela inicial:', error);
           this._homeFinanceMaterialized?.delete(mesAno);
-          paint('<ul class="fin-list home-fin-summary__list"><li class="fin-empty" role="alert">Não foi possível carregar o resumo financeiro. <button type="button" class="fin-link-btn" data-home-fin-retry>Tentar de novo</button></li></ul>');
+          paint(`<div class="home-fin-banner is-error">${label}<p class="home-fin-banner__status" role="alert">Não foi possível carregar o resumo financeiro.</p><button type="button" class="home-fin-banner__retry" data-home-fin-retry>Tentar de novo</button></div>`);
           this._homeFinanceSummaryMes = '';
       } finally {
           this._homeFinanceSummaryLoading = false;

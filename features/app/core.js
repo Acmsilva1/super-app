@@ -300,7 +300,13 @@ export class SuperApp {
               this.refreshHomeFinanceSummary({ force: true });
               return;
           }
-          if (e.target.closest('.home-fin-summary__list') && !e.target.closest('.fin-empty')) this.launchApp('financeiro');
+          if (e.target.closest('.home-fin-banner[data-home-fin-open]')) this.launchApp('financeiro');
+      });
+      document.getElementById('homeFinanceSummary')?.addEventListener('keydown', (e) => {
+          if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.home-fin-banner[data-home-fin-open]')) {
+              e.preventDefault();
+              this.launchApp('financeiro');
+          }
       });
       document.addEventListener('visibilitychange', () => {
           if (document.visibilityState === 'visible' && document.body.classList.contains('view-apps')) this.refreshHomeFinanceSummary();

@@ -12,16 +12,24 @@ export function resumoMensalFromData(data) {
   return { receitas, fixas, variadas, poupanca, saldo: receitas - fixas - variadas };
 }
 
+/** Itens do resumo na ordem de exibição; o último é o saldo. tone: 'pos' | 'neg' | ''. */
+export function resumoMensalItens(resumo) {
+  return [
+    { key: 'receitas', label: 'Receita do mês', value: resumo.receitas, tone: 'pos' },
+    { key: 'fixas', label: 'Despesas fixas', value: resumo.fixas, tone: 'neg' },
+    { key: 'variadas', label: 'Gastos PIX / débito', value: resumo.variadas, tone: 'neg' },
+    { key: 'poupanca', label: 'Poupança acumulada', value: resumo.poupanca, tone: '' },
+    { key: 'saldo', label: 'Saldo do mês', value: resumo.saldo, tone: resumo.saldo < 0 ? 'neg' : 'pos' },
+  ];
+}
+
 /** Linhas <li> do resumo (Receita, Despesas fixas, PIX/débito, Poupança, Saldo). */
 export function resumoMensalRowsHtml(resumo, money) {
-  const row = (label, value, tone = '', extra = '') => `<li class="fin-kv${extra}"><span class="fin-kv__label">${label}</span><span class="fin-kv__value${tone}">${money(value)}</span></li>`;
-  return [
-    row('Receita do mês', resumo.receitas, ' is-pos'),
-    row('Despesas fixas', resumo.fixas, ' is-neg'),
-    row('Gastos PIX / débito', resumo.variadas, ' is-neg'),
-    row('Poupança acumulada', resumo.poupanca),
-    row('Saldo do mês', resumo.saldo, resumo.saldo < 0 ? ' is-neg' : ' is-pos', ' fin-kv--total'),
-  ].join('');
+  return resumoMensalItens(resumo).map((item) => {
+    const extra = item.key === 'saldo' ? ' fin-kv--total' : '';
+    const tone = item.tone ? ` is-${item.tone}` : '';
+    return `<li class="fin-kv${extra}"><span class="fin-kv__label">${item.label}</span><span class="fin-kv__value${tone}">${money(item.value)}</span></li>`;
+  }).join('');
 }
 
 /** Ex.: 2026-12 → "Dezembro/2026". */
