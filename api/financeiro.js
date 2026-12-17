@@ -4,6 +4,7 @@ import {
   garantirDespesasFixasMes,
   criarRegistroFinanceiro,
   atualizarRegistroFinanceiro,
+  editarPoupancaFinanceiro,
   removerRegistroFinanceiro,
 } from '../lib/financeiroShared.js';
 import { requireUser } from '../lib/auth.js';
@@ -82,6 +83,10 @@ export default async function handler(req, res) {
       return json(res, result.status, result.data);
     }
     if (req.method === 'PATCH') {
+      if (getBody(req).acao === 'editar_poupanca') {
+        const edited = await editarPoupancaFinanceiro(req, context);
+        return json(res, edited.status, edited.data);
+      }
       const result = await atualizarRegistroFinanceiro(req, context);
       return json(res, result.status, result.data);
     }

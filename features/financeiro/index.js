@@ -41,6 +41,8 @@ export {
   montarTabelaFinanceiroRows,
   payloadInsertFinanceiro,
   payloadResgatePoupanca,
+  payloadEditarPoupanca,
+  isResgatePoupancaRow,
   payloadUpdateFinanceiro,
   getBrazilTodayIso,
 } from './service/financeiroService.js';

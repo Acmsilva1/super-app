@@ -258,6 +258,7 @@ export function payloadInsertFinanceiro(body = {}) {
   }
 
   if (tipoRegistro === TIPO_REGISTRO_POUPANCA) {
+    if (String(body.descricao || '').trim().length > 240) return { error: 'descricao deve ter no maximo 240 caracteres' };
     return {
       tipo_registro: tipoRegistro,
       payload: {
@@ -288,6 +289,30 @@ export function payloadInsertFinanceiro(body = {}) {
   }
 
   return { error: 'tipo_registro invalido' };
+}
+
+/** Lançamento da poupança é retirada quando o valor é negativo ou tem motivo de resgate. */
+export function isResgatePoupancaRow(row) {
+  return Number(row?.valor || 0) < 0 || Boolean(String(row?.motivo_resgate || '').trim());
+}
+
+/**
+ * Edição de um lançamento da poupança (depósito ou retirada): só valor e descrição/motivo.
+ * A data original e o tipo (depósito/retirada) são mantidos.
+ */
+export function payloadEditarPoupanca(body = {}, existing = null) {
+  if (!String(body.id ?? '').trim()) return { error: 'id obrigatorio' };
+  const valor = Math.round(Number(body.valor) * 100) / 100;
+  if (!Number.isFinite(valor) || valor <= 0 || valor > 9999999999.99) {
+    return { error: 'valor deve ser maior que zero' };
+  }
+  const texto = String(body.descricao ?? '').trim();
+  if (texto.length > 240) return { error: 'descricao deve ter no maximo 240 caracteres' };
+  if (isResgatePoupancaRow(existing)) {
+    if (!texto) return { error: 'motivo do resgate obrigatorio' };
+    return { isResgate: true, payload: { valor: -valor, motivo_resgate: texto } };
+  }
+  return { isResgate: false, payload: { valor, descricao: texto || 'Poupança' } };
 }
 
 export function payloadResgatePoupanca(body = {}) {

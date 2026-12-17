@@ -814,7 +814,12 @@ export const financeiroMethods = {
       const mkRowPoupanca = (r) => {
           const motivoResgate = String(r.motivo_resgate || '').trim();
           const isResgate = Number(r.valor || 0) < 0 || Boolean(motivoResgate);
-          const titulo = isResgate ? 'Resgate' : (r.descricao || 'Depósito');
+          const titulo = isResgate ? 'Resgate' : 'Poupança';
+          const descricaoDeposito = isResgate ? '' : String(r.descricao || '').trim();
+          const mostrarDescricao = descricaoDeposito && !['Poupança', 'Depósito'].includes(descricaoDeposito);
+          const safeId = escapeHtml(String(r.id ?? ''));
+          const editBtn = `<button type="button" class="fin-icon-btn" data-action="poupanca-edit" data-id="${safeId}" aria-label="Editar valor e ${isResgate ? 'motivo' : 'descrição'}" title="Editar"><i class="fas fa-pen" aria-hidden="true"></i></button>`;
+          const acoes = rowActions(r, 'poupanca', { allowEdit: false }).replace('<span class="fin-entry__actions">', `<span class="fin-entry__actions">${editBtn}`);
           return `<li class="fin-entry">
                         <div class="fin-entry__main">
                             <span class="fin-entry__title" title="${escapeHtml(titulo)}">${escapeHtml(titulo)}</span>
@@ -822,7 +827,8 @@ export const financeiroMethods = {
                                 <span class="fin-tag ${isResgate ? 'fin-tag--neg' : 'fin-tag--pos'}">${isResgate ? 'Retirada' : 'Depósito'}</span>
                                 ${entryDate(r, true)}
                                 ${isResgate && motivoResgate ? `<span>Motivo: ${escapeHtml(motivoResgate)}</span>` : ''}
-                                ${rowActions(r, 'poupanca', { allowEdit: !isResgate })}
+                                ${mostrarDescricao ? `<span>Descrição: ${escapeHtml(descricaoDeposito)}</span>` : ''}
+                                ${acoes}
                             </span>
                         </div>
                         <div class="fin-entry__side"><span class="fin-entry__value ${isResgate ? 'is-neg' : 'is-pos'}">${money(r.valor)}</span></div>
@@ -952,8 +958,7 @@ export const financeiroMethods = {
                         ${poupancaMetaConfigurada ? '' : '<p class="fin-callout">Tabela <code>tb_poupanca_metas</code> não encontrada no Supabase. Crie a tabela para habilitar metas.</p>'}
                         ${metaHtml}
                         <p class="fin-section-label">Histórico</p>
-                        <ul class="fin-list" data-paginate="fin-poupanca" aria-label="Histórico da poupança">${poupancaLogs.length ? poupancaLogs.map(mkRowPoupanca).join('') : emptyItem('Nenhum lançamento em poupança.')}</ul>
-                        ${poupancaPagination?.has_more ? '<button type="button" class="fin-btn fin-btn--ghost fin-btn--block" data-action="financeiro-load-more" data-section="poupanca">Carregar mais</button>' : ''}`;
+                        <ul class="fin-list" data-paginate="fin-poupanca" aria-label="Histórico da poupança">${poupancaLogs.length ? poupancaLogs.map(mkRowPoupanca).join('') : emptyItem('Nenhum lançamento em poupança.')}</ul>`;
       }
 
       this.stores.financeiro.set({ view: {
@@ -999,6 +1004,14 @@ export const financeiroMethods = {
           }).catch(() => {
               if (alertsHost.isConnected) alertsHost.textContent = 'Não foi possível abrir os alertas.';
           });
+      }
+      if (screen === 'poupanca' && poupancaPagination?.has_more && !el._poupancaAutoLoad) {
+          // Lista única com rolagem: o restante do histórico entra sozinho, sem botão de paginação.
+          el._poupancaAutoLoad = true;
+          Promise.resolve()
+              .then(() => this.loadMoreFinanceiroSection(el, 'poupanca'))
+              .catch((error) => console.warn('Falha ao carregar o restante da poupança:', error))
+              .finally(() => { el._poupancaAutoLoad = false; });
       }
       if (screen === 'carne') {
           const carneHost = el.querySelector('[data-finance-carne-host]');
@@ -1094,6 +1107,9 @@ export const financeiroMethods = {
           await this.importFinanceiroFixasFromPreviousMonth(el);
       } else if (action === 'poupanca-open-meta-modal') {
           this.openPoupancaMetaModal(el);
+      } else if (action === 'poupanca-edit') {
+          const row = view.itemMap?.get(`poupanca:${btn.dataset.id}`);
+          if (row) this.openPoupancaEditModal(el, row, view.poupancaTotal || 0);
       } else if (action === 'poupanca-open-resgate-modal') {
           this.openPoupancaResgateModal(el, view.poupancaTotal || 0);
       } else if (action === 'poupanca-meta-edit' && view.meta) {
@@ -1225,6 +1241,70 @@ export const financeiroMethods = {
           if (ok) close();
       };
       document.body.appendChild(overlay);
+  },
+
+  /** Edita valor e descrição (depósito) ou motivo (retirada) de um lançamento; a data original é mantida. */
+  openPoupancaEditModal(el, row, totalAtual = 0) {
+      const motivoAtual = String(row?.motivo_resgate || '').trim();
+      const isResgate = Number(row?.valor || 0) < 0 || Boolean(motivoAtual);
+      const valorAtual = Math.abs(Number(row?.valor || 0));
+      const descricaoAtual = String(row?.descricao || '').trim();
+      const textoAtual = isResgate ? motivoAtual : (['Poupança', 'Depósito'].includes(descricaoAtual) ? '' : descricaoAtual);
+      const textoLabel = isResgate ? 'Motivo' : 'Descrição (opcional)';
+      const overlay = document.createElement('div');
+      overlay.className = 'app-modal-overlay';
+      overlay.innerHTML = `
+                    <div class="app-modal finance-entry-modal" role="dialog" aria-modal="true" aria-labelledby="poupanca-edit-title">
+                        <h4 id="poupanca-edit-title"><span class="finance-emoji finance-emoji--coin" aria-hidden="true">${isResgate ? '💸' : '🐷'}</span>Editar ${isResgate ? 'retirada' : 'depósito'}</h4>
+                        <p class="app-form-note">Lançamento de ${escapeHtml(this.formatDateBr(String(row?.data_lancamento || '').slice(0, 10)) || '--')}. A data não muda.</p>
+                        <div class="app-form">
+                            <div class="app-form-row fin-form-grid">
+                                <div class="field">
+                                    <label for="poupanca-edit-valor">Valor (R$)</label>
+                                    <input type="number" min="0.01" step="0.01" id="poupanca-edit-valor" inputmode="decimal" value="${valorAtual.toFixed(2)}" />
+                                </div>
+                                <div class="field">
+                                    <label for="poupanca-edit-texto">${textoLabel}</label>
+                                    <textarea id="poupanca-edit-texto" maxlength="240" rows="3" placeholder="${isResgate ? 'Ex: Emergência, viagem ou compra planejada' : 'Ex: Sobra do mês, 13º salário'}">${escapeHtml(textoAtual)}</textarea>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="app-modal-actions">
+                            <button type="button" class="app-btn app-btn-secondary" data-action="modal-cancel">Cancelar</button>
+                            <button type="button" class="app-btn" data-action="modal-save-poupanca-edit">Salvar</button>
+                        </div>
+                    </div>
+                `;
+      const close = () => overlay.remove();
+      overlay.querySelector('[data-action="modal-cancel"]').onclick = close;
+      overlay.onclick = (event) => { if (event.target === overlay) close(); };
+      const saveButton = overlay.querySelector('[data-action="modal-save-poupanca-edit"]');
+      saveButton.onclick = async () => {
+          const valor = Math.round(Number(overlay.querySelector('#poupanca-edit-valor')?.value || 0) * 100) / 100;
+          const texto = String(overlay.querySelector('#poupanca-edit-texto')?.value || '').trim();
+          if (!(valor > 0)) { await this.showAlert('Poupança', 'Informe um valor maior que zero.'); return; }
+          if (isResgate && !texto) { await this.showAlert('Poupança', 'Informe o motivo do resgate.'); return; }
+          const novoTotal = Number(totalAtual || 0) - Number(row?.valor || 0) + (isResgate ? -valor : valor);
+          if (novoTotal < -0.004) { await this.showAlert('Poupança', 'Com essa alteração a poupança ficaria negativa.'); return; }
+          saveButton.disabled = true;
+          saveButton.textContent = 'Salvando...';
+          try {
+              const response = await fetch('/api/financeiro', {
+                  method: 'PATCH',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ acao: 'editar_poupanca', id: row.id, valor, descricao: texto }),
+              });
+              await this.readApiJsonOrThrow(response, 'Erro ao editar o lançamento');
+              close();
+              await this.refreshAppContent('financeiro');
+          } catch (error) {
+              await this.showAlert('Poupança', error.message || 'Erro ao editar o lançamento');
+              saveButton.disabled = false;
+              saveButton.textContent = 'Salvar';
+          }
+      };
+      document.body.appendChild(overlay);
+      window.setTimeout(() => overlay.querySelector('#poupanca-edit-valor')?.focus(), 0);
   },
 
   openPoupancaResgateModal(el, saldoDisponivel = 0) {
@@ -1434,21 +1514,25 @@ export const financeiroMethods = {
               metodoEl.value = (current === 'credito') ? 'credito' : 'debito_pix';
           }
           if (tipo === 'despesa_fixa') {
-              if (descricaoWrap) descricaoWrap.style.display = '';
+              if (descricaoWrap) descricaoWrap.style.display = ''; if (descricaoEl) descricaoEl.placeholder = '';
               if (mesRefWrap) mesRefWrap.style.display = '';
               if (metodoWrap) metodoWrap.style.display = 'none';
               dataWrap.style.display = 'none';
               const mr = mesForBounds();
               if (contextoEl) contextoEl.innerHTML = `🏠 A despesa fixa vale para o mês em <strong>${this.formatMesAnoLabel(mr)}</strong> (ajuste no campo abaixo).`;
           } else if (tipo === 'poupanca') {
-              if (descricaoWrap) descricaoWrap.style.display = 'none';
+              if (descricaoWrap) descricaoWrap.style.display = ''; if (descricaoEl) descricaoEl.placeholder = '';
               if (mesRefWrap) mesRefWrap.style.display = 'none';
               if (metodoWrap) metodoWrap.style.display = 'none';
-              if (descricaoEl && !descricaoEl.value) descricaoEl.value = 'Poupança';
+              if (descricaoEl) {
+                  if (['Poupança', 'Depósito'].includes(descricaoEl.value.trim())) descricaoEl.value = '';
+                  descricaoEl.placeholder = 'Descrição (opcional). Ex: Sobra do mês, 13º salário';
+                  descricaoEl.maxLength = 240;
+              }
               dataWrap.style.display = 'none';
               if (contextoEl) contextoEl.textContent = '🐷 Registro de poupança (sem filtro mensal).';
           } else {
-              if (descricaoWrap) descricaoWrap.style.display = '';
+              if (descricaoWrap) descricaoWrap.style.display = ''; if (descricaoEl) descricaoEl.placeholder = '';
               if (mesRefWrap) mesRefWrap.style.display = tipo === 'receita' ? '' : 'none';
               if (metodoWrap) metodoWrap.style.display = 'none';
               dataWrap.style.display = showDateTime ? '' : 'none';
