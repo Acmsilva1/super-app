@@ -209,6 +209,7 @@ export const windowMethods = {
       this.ensureHomeVersionBadge();
       document.getElementById('navApps')?.classList.add('active');
       document.querySelector('nav')?.classList.remove('nav-open');
+      this.refreshHomeFinanceSummary({ force: true });
       requestAnimationFrame(() => {
           window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
           document.getElementById('apps')?.scrollIntoView({ behavior: 'auto', block: 'start' });

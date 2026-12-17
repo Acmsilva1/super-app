@@ -324,6 +324,25 @@ html[data-theme] .home-shell .section-title {
 .home-app-row__name { flex: 1; font-size: 1rem; font-weight: 600; }
 .home-app-row__chevron { color: var(--bk-muted); font-size: 0.85rem; }
 
+/* Card do resumo financeiro do mês atual (abaixo dos itens de menu) */
+.home-fin-summary { margin-top: 1.25rem; }
+.home-fin-summary[hidden] { display: none; }
+.home-fin-summary .home-fin-summary__list { cursor: pointer; }
+.home-fin-summary .home-fin-summary__list .fin-empty { cursor: default; }
+.home-fin-summary .fin-link-btn { cursor: pointer; }
+@media (max-width: 768px) {
+    /* Rolagem única: o container inteiro rola, e não só a lista de apps. */
+    body.view-apps .home-shell > .container {
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+    }
+    body.view-apps #appsContainer {
+        flex: 0 0 auto;
+        overflow: visible;
+    }
+}
+
 html[data-theme] .home-quickbar {
     position: fixed;
     top: auto;

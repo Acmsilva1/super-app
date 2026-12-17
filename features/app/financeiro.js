@@ -2,6 +2,7 @@ import { escapeHtml, showAppConfirmation } from './shared.js';
 import { SuperAppAuth } from './auth.js';
 import { fixaStatusOptimisticPatch, fixaStatusServerPatch, renderFixasList, renderRowActions, splitFixas } from '../financeiro/fixasView.js';
 import { patchFixaRowInDom } from '../financeiro/fixasPatch.js';
+import { resumoMensalFromData, resumoMensalRowsHtml } from '../financeiro/resumoMensal.js';
 
 /** Métodos do SuperApp: financeiro. Aplicados ao protótipo em superApp.js. */
 export const financeiroMethods = {
@@ -732,11 +733,10 @@ export const financeiroMethods = {
       const poupancaConfigurada = data.poupanca ? poupanca.configurada !== false : true;
       const poupancaMetaConfigurada = data.poupanca ? poupanca.meta_configurada !== false : true;
       const metaAtiva = poupanca.meta_ativa || null;
-      const dashboard = data.dashboard || {};
-      const receitasVal = Number(dashboard.receitas) || 0;
-      const fixasVal = Number(dashboard.despesas_fixas) || 0;
-      const variadasVal = Number(dashboard.despesas_variadas) || 0;
-      const saldoVal = receitasVal - fixasVal - variadasVal;
+      const resumoMes = resumoMensalFromData(data);
+      const receitasVal = resumoMes.receitas;
+      const fixasVal = resumoMes.fixas;
+      const variadasVal = resumoMes.variadas;
 
       const mesAno = data.mes_ano || el.getAttribute('data-mes-ano') || this.getMesAnoAtual();
       const [ano, mes] = mesAno.split('-').map(Number);
@@ -970,13 +970,7 @@ export const financeiroMethods = {
       if (screen === 'hub' && !this.stores.financeiro.state.screenLoading) {
           const summaryHtml = `
                         <p class="fin-section-label">Resumo de ${escapeHtml(this.formatMesAnoLabel(mesAno))}</p>
-                        <ul class="fin-list">
-                            <li class="fin-kv"><span class="fin-kv__label">Receita do mês</span><span class="fin-kv__value is-pos">${money(receitasVal)}</span></li>
-                            <li class="fin-kv"><span class="fin-kv__label">Despesas fixas</span><span class="fin-kv__value is-neg">${money(fixasVal)}</span></li>
-                            <li class="fin-kv"><span class="fin-kv__label">Gastos PIX / débito</span><span class="fin-kv__value is-neg">${money(variadasVal)}</span></li>
-                            <li class="fin-kv"><span class="fin-kv__label">Poupança acumulada</span><span class="fin-kv__value">${money(poupancaTotal)}</span></li>
-                            <li class="fin-kv fin-kv--total"><span class="fin-kv__label">Saldo do mês</span><span class="fin-kv__value ${saldoVal < 0 ? 'is-neg' : 'is-pos'}">${money(saldoVal)}</span></li>
-                        </ul>`;
+                        <ul class="fin-list">${resumoMensalRowsHtml(resumoMes, money)}</ul>`;
           bodyHtml = bodyHtml.replace('<p class="fin-empty" role="status">Carregando resumo mensal…</p>', summaryHtml);
       }
       if (this.stores.financeiro.state.screenLoading && screen !== 'hub') {

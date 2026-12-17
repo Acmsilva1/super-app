@@ -1,4 +1,5 @@
 import { escapeHtml } from './shared.js';
+import { mesAnoExtenso, resumoMensalFromData, resumoMensalRowsHtml } from '../financeiro/resumoMensal.js';
 
 /** Métodos do SuperApp: apps. Aplicados ao protótipo em superApp.js. */
 export const appsMethods = {
@@ -77,6 +78,68 @@ export const appsMethods = {
           btn.onclick = () => this.launchApp(btn.dataset.appId);
       });
       this.refreshAppApiStatuses();
+      this.refreshHomeFinanceSummary({ force: true });
+  },
+
+  /** O card do resumo financeiro só existe para quem recebe o app "financeiro" em /api/apps (e o /api/financeiro exige a mesma permissão). */
+  canSeeHomeFinanceSummary() {
+      return Array.isArray(this.apps) && this.apps.some((app) => app?.id === 'financeiro');
+  },
+
+  /** Card da tela inicial com o resumo do mês atual (America/Sao_Paulo), mesma fonte e mesma conta do hub do Financeiro. */
+  async refreshHomeFinanceSummary({ force = false } = {}) {
+      const host = document.getElementById('homeFinanceSummary');
+      if (!host) return;
+      if (!this.canSeeHomeFinanceSummary()) {
+          host.hidden = true;
+          host.replaceChildren();
+          this._homeFinanceSummaryMes = '';
+          return;
+      }
+      const mesAno = this.getMesAnoAtual();
+      if (this._homeFinanceSummaryLoading) return;
+      const fresh = Date.now() - (this._homeFinanceSummaryAt || 0) < 30000;
+      if (!force && fresh && this._homeFinanceSummaryMes === mesAno) return;
+      this._homeFinanceSummaryLoading = true;
+      const title = `Resumo financeiro · ${mesAnoExtenso(mesAno)} (mês atual)`;
+      const paint = (listHtml) => {
+          host.hidden = false;
+          host.innerHTML = `<h3 class="section-title" id="homeFinanceSummaryTitle">${escapeHtml(title)}</h3>${listHtml}`;
+      };
+      if (this._homeFinanceSummaryMes !== mesAno || !host.querySelector('.home-fin-summary__list')) {
+          paint('<ul class="fin-list home-fin-summary__list" aria-busy="true"><li class="fin-empty" role="status">Carregando resumo…</li></ul>');
+      }
+      try {
+          if (!this._homeFinanceMaterialized) this._homeFinanceMaterialized = new Set();
+          if (!this._homeFinanceMaterialized.has(mesAno)) {
+              this._homeFinanceMaterialized.add(mesAno);
+              try {
+                  await fetch('/api/financeiro', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ acao: 'materializar_despesas_fixas', mes_ano: mesAno }),
+                  });
+              } catch (_) { /* igual ao Financeiro: melhor esforço */ }
+          }
+          const [dataRes, poupancaRes] = await Promise.all(['data', 'poupanca'].map(async (secao) => {
+              const res = await fetch(`/api/financeiro?mes_ano=${encodeURIComponent(mesAno)}&secao=${secao}${secao === 'poupanca' ? '&limit=1' : ''}`, { cache: 'no-store' });
+              return this.readApiJsonOrThrow(res, 'Falha ao carregar o resumo');
+          }));
+          if (!this.canSeeHomeFinanceSummary()) return;
+          const resumo = resumoMensalFromData({ dashboard: dataRes.dashboard, poupanca: poupancaRes.poupanca });
+          const money = (value) => this.formatMoneyBr(Number(value || 0));
+          const vazio = !resumo.receitas && !resumo.fixas && !resumo.variadas;
+          paint(`<ul class="fin-list home-fin-summary__list" aria-labelledby="homeFinanceSummaryTitle">${vazio ? '<li class="fin-empty" role="status">Sem lançamentos neste mês ainda.</li>' : ''}${resumoMensalRowsHtml(resumo, money)}<li><button type="button" class="fin-nav-row" data-home-fin-open><span class="fin-nav-row__label">Abrir Financeiro</span><i class="fas fa-chevron-right fin-nav-row__chevron" aria-hidden="true"></i></button></li></ul>`);
+          this._homeFinanceSummaryAt = Date.now();
+          this._homeFinanceSummaryMes = mesAno;
+      } catch (error) {
+          console.error('Erro ao carregar o resumo financeiro da tela inicial:', error);
+          this._homeFinanceMaterialized?.delete(mesAno);
+          paint('<ul class="fin-list home-fin-summary__list"><li class="fin-empty" role="alert">Não foi possível carregar o resumo financeiro. <button type="button" class="fin-link-btn" data-home-fin-retry>Tentar de novo</button></li></ul>');
+          this._homeFinanceSummaryMes = '';
+      } finally {
+          this._homeFinanceSummaryLoading = false;
+      }
   },
 
   isRemovedLegacyApp(appId) {

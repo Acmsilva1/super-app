@@ -295,6 +295,16 @@ export class SuperApp {
       document.getElementById('notificationsBtn')?.addEventListener('click', () => {
           this.openNotificationsModal();
       });
+      document.getElementById('homeFinanceSummary')?.addEventListener('click', (e) => {
+          if (e.target.closest('[data-home-fin-retry]')) {
+              this.refreshHomeFinanceSummary({ force: true });
+              return;
+          }
+          if (e.target.closest('.home-fin-summary__list') && !e.target.closest('.fin-empty')) this.launchApp('financeiro');
+      });
+      document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible' && document.body.classList.contains('view-apps')) this.refreshHomeFinanceSummary();
+      });
       document.getElementById('homeFinanceFab')?.addEventListener('click', (e) => {
           this.quickAddFinanceiro(e);
       });
