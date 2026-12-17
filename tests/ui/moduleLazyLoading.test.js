@@ -96,7 +96,9 @@ it('hub mantém resumo mensal, menu clicável e nenhum zero enquanto carrega',()
   expect(el.innerHTML).not.toContain('R$ 0.00');
   app.stores.financeiro.set({screenLoading:false});
   app.renderFinanceiroContent(el,{mes_ano:'2026-10',dashboard:{receitas:1000,despesas_fixas:200,despesas_variadas:100},poupanca:{total:50}});
-  expect(el.innerHTML).toContain('R$ 1000.00');expect(el.innerHTML).toContain('R$ 700.00');expect(el.innerHTML).toContain('R$ 50.00');
+  expect(el.innerHTML).toContain('R$ 1000.00');expect(el.innerHTML).toContain('R$ 200.00');expect(el.innerHTML).toContain('R$ 100.00');expect(el.innerHTML).toContain('R$ 50.00');
+  // O saldo do mês saiu do resumo do hub (não batia com a conta).
+  expect(el.innerHTML).not.toContain('Saldo do mês');expect(el.innerHTML).not.toContain('R$ 700.00');
 });
 
 

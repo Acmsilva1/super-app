@@ -7,33 +7,31 @@ const money = (value) => new Intl.NumberFormat('pt-BR', { style: 'currency', cur
 const dados = { dashboard: { receitas: 28027.24, despesas_fixas: 14779.24, despesas_variadas: 3829.77 }, poupanca: { total: 9000 } };
 
 describe('resumo mensal compartilhado', () => {
-  it('calcula o saldo como receitas - fixas - PIX/débito e não soma a poupança', () => {
+  it('devolve receita, fixas, PIX/débito e poupança, sem saldo do mês', () => {
     const resumo = resumoMensalFromData(dados);
-    expect(resumo).toMatchObject({ receitas: 28027.24, fixas: 14779.24, variadas: 3829.77, poupanca: 9000 });
-    expect(money(resumo.saldo)).toBe('R$ 9.418,23');
+    expect(resumo).toEqual({ receitas: 28027.24, fixas: 14779.24, variadas: 3829.77, poupanca: 9000 });
+    expect(resumo).not.toHaveProperty('saldo');
   });
 
   it('tolera resposta vazia e valor inválido', () => {
-    expect(resumoMensalFromData(undefined)).toEqual({ receitas: 0, fixas: 0, variadas: 0, poupanca: 0, saldo: 0 });
+    expect(resumoMensalFromData(undefined)).toEqual({ receitas: 0, fixas: 0, variadas: 0, poupanca: 0 });
     expect(resumoMensalFromData({ dashboard: { receitas: 'x' } }).receitas).toBe(0);
   });
 
-  it('pinta receita de verde, despesas de vermelho e saldo negativo de vermelho', () => {
+  it('pinta receita de verde e despesas de vermelho, sem linha de saldo', () => {
     const positivo = resumoMensalRowsHtml(resumoMensalFromData(dados), money);
     expect(positivo).toMatch(/Receita do mês<\/span><span class="fin-kv__value is-pos">/);
     expect(positivo).toMatch(/Despesas fixas<\/span><span class="fin-kv__value is-neg">/);
     expect(positivo).toMatch(/Gastos PIX \/ débito<\/span><span class="fin-kv__value is-neg">/);
-    expect(positivo).toMatch(/fin-kv fin-kv--total"><span class="fin-kv__label">Saldo do mês<\/span><span class="fin-kv__value is-pos">/);
-    const negativo = resumoMensalRowsHtml(resumoMensalFromData({ dashboard: { receitas: 10, despesas_fixas: 30 } }), money);
-    expect(negativo).toMatch(/Saldo do mês<\/span><span class="fin-kv__value is-neg">/);
+    expect(positivo).not.toMatch(/Saldo/);
+    expect(positivo).not.toMatch(/fin-kv--total/);
   });
 
-  it('mantém o HTML do resumo do hub do Financeiro igual ao anterior', () => {
+  it('mantém as demais linhas do resumo do hub iguais e sem o saldo', () => {
     const esperado = '<li class="fin-kv"><span class="fin-kv__label">Receita do mês</span><span class="fin-kv__value is-pos">R$ 28.027,24</span></li>'
       + '<li class="fin-kv"><span class="fin-kv__label">Despesas fixas</span><span class="fin-kv__value is-neg">R$ 14.779,24</span></li>'
       + '<li class="fin-kv"><span class="fin-kv__label">Gastos PIX / débito</span><span class="fin-kv__value is-neg">R$ 3.829,77</span></li>'
-      + '<li class="fin-kv"><span class="fin-kv__label">Poupança acumulada</span><span class="fin-kv__value">R$ 9.000,00</span></li>'
-      + '<li class="fin-kv fin-kv--total"><span class="fin-kv__label">Saldo do mês</span><span class="fin-kv__value is-pos">R$ 9.418,23</span></li>';
+      + '<li class="fin-kv"><span class="fin-kv__label">Poupança acumulada</span><span class="fin-kv__value">R$ 9.000,00</span></li>';
     expect(resumoMensalRowsHtml(resumoMensalFromData(dados), money)).toBe(esperado);
   });
 
@@ -87,14 +85,14 @@ describe('card do resumo financeiro na tela inicial', () => {
     expect(host.hidden).toBe(false);
     expect(host.querySelector('h3').textContent).toBe('Resumo financeiro · Dezembro/2026 (mês atual)');
     const texto = host.textContent.replace(/\s+/g, ' ');
-    for (const valor of ['R$ 28.027,24', 'R$ 14.779,24', 'R$ 3.829,77', 'R$ 9.000,00', 'R$ 9.418,23']) expect(texto).toContain(valor);
+    for (const valor of ['R$ 28.027,24', 'R$ 14.779,24', 'R$ 3.829,77', 'R$ 9.000,00']) expect(texto).toContain(valor);
+    expect(texto).not.toContain('Saldo');
+    expect(texto).not.toContain('R$ 9.418,23');
     const banner = host.querySelector('.home-fin-banner[data-home-fin-open]');
     expect(banner).not.toBeNull();
     expect(texto).not.toContain('Abrir Financeiro');
     expect(host.querySelector('button')).toBeNull();
-    const hero = banner.querySelector('.home-fin-banner__hero');
-    expect(hero.textContent).toBe('R$ 9.418,23');
-    expect(hero.classList.contains('is-pos')).toBe(true);
+    expect(banner.querySelector('.home-fin-banner__hero')).toBeNull();
     const itens = [...banner.querySelectorAll('.home-fin-banner__item')].map((li) => li.textContent);
     expect(itens).toEqual(['Receita do mêsR$ 28.027,24', 'Despesas fixasR$ 14.779,24', 'Gastos PIX / débitoR$ 3.829,77', 'Poupança acumuladaR$ 9.000,00']);
     expect(calls.filter((c) => c.method === 'GET').map((c) => c.url)).toEqual([
@@ -117,19 +115,19 @@ describe('card do resumo financeiro na tela inicial', () => {
     expect(host.querySelector('[data-home-fin-retry]')).not.toBeNull();
     falhar = false;
     await ctx.refreshHomeFinanceSummary({ force: true });
-    expect(host.textContent).toContain('R$ 9.418,23');
+    expect(host.textContent).toContain('R$ 28.027,24');
     expect(host.querySelector('[role="alert"]')).toBeNull();
   });
 
-  it('pinta o saldo negativo de vermelho no banner', async () => {
-    globalThis.fetch = vi.fn((url, init) => {
-      if (init?.method === 'POST') return resposta({ ok: true });
-      return String(url).includes('secao=data') ? resposta({ dashboard: { receitas: 100, despesas_fixas: 250 } }) : resposta({ poupanca: { total: 0 } });
-    });
+  it('pinta receita de verde e despesas de vermelho nos blocos do banner', async () => {
     await ctx.refreshHomeFinanceSummary({ force: true });
-    const hero = document.querySelector('.home-fin-banner__hero');
-    expect(hero.textContent).toBe('-R$ 150,00');
-    expect(hero.classList.contains('is-neg')).toBe(true);
+    const valores = [...document.querySelectorAll('.home-fin-banner__item-value')].map((el) => el.className);
+    expect(valores).toEqual([
+      'home-fin-banner__item-value is-pos',
+      'home-fin-banner__item-value is-neg',
+      'home-fin-banner__item-value is-neg',
+      'home-fin-banner__item-value',
+    ]);
   });
 
   it('avisa quando o mês ainda não tem lançamentos', async () => {
@@ -140,7 +138,8 @@ describe('card do resumo financeiro na tela inicial', () => {
     await ctx.refreshHomeFinanceSummary({ force: true });
     const host = document.getElementById('homeFinanceSummary');
     expect(host.textContent).toContain('Sem lançamentos neste mês ainda.');
-    expect(host.querySelector('.home-fin-banner__hero').textContent).toBe('R$ 0,00');
+    expect(host.textContent).not.toContain('Saldo');
+    expect(host.querySelectorAll('.home-fin-banner__item')).toHaveLength(4);
   });
 
   it('não repete a busca dentro de 30 s, mas refaz quando o mês vira', async () => {

@@ -131,11 +131,8 @@ export const appsMethods = {
           const money = (value) => this.formatMoneyBr(Number(value || 0));
           const vazio = !resumo.receitas && !resumo.fixas && !resumo.variadas;
           const itens = resumoMensalItens(resumo);
-          const saldo = itens.pop();
           const tone = (item) => (item.tone ? ` is-${item.tone}` : '');
           paint(`<div class="home-fin-banner" data-home-fin-open tabindex="0" title="Abrir Financeiro" aria-labelledby="homeFinanceSummaryTitle">${label}
-                <p class="home-fin-banner__hero-label">${escapeHtml(saldo.label)}</p>
-                <p class="home-fin-banner__hero${tone(saldo)}">${escapeHtml(money(saldo.value))}</p>
                 ${vazio ? '<p class="home-fin-banner__status" role="status">Sem lançamentos neste mês ainda.</p>' : ''}
                 <ul class="home-fin-banner__grid">${itens.map((item) => `<li class="home-fin-banner__item"><span class="home-fin-banner__item-label">${escapeHtml(item.label)}</span><span class="home-fin-banner__item-value${tone(item)}">${escapeHtml(money(item.value))}</span></li>`).join('')}</ul>
             </div>`);

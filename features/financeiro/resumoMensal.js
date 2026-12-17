@@ -9,26 +9,24 @@ export function resumoMensalFromData(data) {
   const fixas = Number(dashboard.despesas_fixas) || 0;
   const variadas = Number(dashboard.despesas_variadas) || 0;
   const poupanca = Number(data?.poupanca?.total || 0);
-  return { receitas, fixas, variadas, poupanca, saldo: receitas - fixas - variadas };
+  return { receitas, fixas, variadas, poupanca };
 }
 
-/** Itens do resumo na ordem de exibição; o último é o saldo. tone: 'pos' | 'neg' | ''. */
+/** Itens do resumo na ordem de exibição. tone: 'pos' | 'neg' | ''. */
 export function resumoMensalItens(resumo) {
   return [
     { key: 'receitas', label: 'Receita do mês', value: resumo.receitas, tone: 'pos' },
     { key: 'fixas', label: 'Despesas fixas', value: resumo.fixas, tone: 'neg' },
     { key: 'variadas', label: 'Gastos PIX / débito', value: resumo.variadas, tone: 'neg' },
     { key: 'poupanca', label: 'Poupança acumulada', value: resumo.poupanca, tone: '' },
-    { key: 'saldo', label: 'Saldo do mês', value: resumo.saldo, tone: resumo.saldo < 0 ? 'neg' : 'pos' },
   ];
 }
 
-/** Linhas <li> do resumo (Receita, Despesas fixas, PIX/débito, Poupança, Saldo). */
+/** Linhas <li> do resumo (Receita, Despesas fixas, PIX/débito, Poupança). */
 export function resumoMensalRowsHtml(resumo, money) {
   return resumoMensalItens(resumo).map((item) => {
-    const extra = item.key === 'saldo' ? ' fin-kv--total' : '';
     const tone = item.tone ? ` is-${item.tone}` : '';
-    return `<li class="fin-kv${extra}"><span class="fin-kv__label">${item.label}</span><span class="fin-kv__value${tone}">${money(item.value)}</span></li>`;
+    return `<li class="fin-kv"><span class="fin-kv__label">${item.label}</span><span class="fin-kv__value${tone}">${money(item.value)}</span></li>`;
   }).join('');
 }
 
