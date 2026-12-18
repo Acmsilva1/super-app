@@ -93,19 +93,26 @@ export const appsMethods = {
       if (!this.canSeeHomeFinanceSummary()) {
           host.hidden = true;
           host.replaceChildren();
+          host.classList.remove('has-story');
           this._homeFinanceSummaryMes = '';
           return;
       }
       const mesAno = this.getMesAnoAtual();
       if (this._homeFinanceSummaryLoading) return;
       const fresh = Date.now() - (this._homeFinanceSummaryAt || 0) < 30000;
-      if (!force && fresh && this._homeFinanceSummaryMes === mesAno) return;
+      if (!force && fresh && this._homeFinanceSummaryMes === mesAno) {
+          this.syncHomeFinanceStory(mesAno);
+          return;
+      }
       this._homeFinanceSummaryLoading = true;
       const title = `Resumo financeiro · ${mesAnoExtenso(mesAno)} (mês atual)`;
       const label = `<h3 class="home-fin-banner__label" id="homeFinanceSummaryTitle">${escapeHtml(title)}</h3>`;
       const paint = (bannerHtml) => {
           host.hidden = false;
+          // Preserva o painel de storytelling do desktop (e as instâncias ECharts) quando o banner é repintado.
+          const story = host.querySelector(':scope > .home-fin-story');
           host.innerHTML = bannerHtml;
+          if (story) host.appendChild(story);
       };
       if (this._homeFinanceSummaryMes !== mesAno || !host.querySelector('.home-fin-banner[data-home-fin-open]')) {
           paint(`<div class="home-fin-banner is-loading" aria-busy="true">${label}<p class="home-fin-banner__status" role="status">Carregando resumo…</p></div>`);
@@ -138,6 +145,7 @@ export const appsMethods = {
             </div>`);
           this._homeFinanceSummaryAt = Date.now();
           this._homeFinanceSummaryMes = mesAno;
+          this.syncHomeFinanceStory(mesAno, { force });
       } catch (error) {
           console.error('Erro ao carregar o resumo financeiro da tela inicial:', error);
           this._homeFinanceMaterialized?.delete(mesAno);
@@ -146,6 +154,31 @@ export const appsMethods = {
       } finally {
           this._homeFinanceSummaryLoading = false;
       }
+  },
+
+  /**
+   * Storytelling financeiro em ECharts só na home desktop (>= 1024px). O módulo (e o ECharts) só é baixado nesse caso;
+   * no mobile o banner continua exatamente como antes.
+   */
+  syncHomeFinanceStory(mesAno, { force = false } = {}) {
+      const host = document.getElementById('homeFinanceSummary');
+      if (!host || typeof window.matchMedia !== 'function') return;
+      if (!this._homeFinanceStoryMedia) {
+          this._homeFinanceStoryMedia = window.matchMedia('(min-width: 1024px)');
+          this._homeFinanceStoryMedia.addEventListener?.('change', () => {
+              if (document.body.classList.contains('view-apps')) this.refreshHomeFinanceSummary({ force: true });
+          });
+      }
+      const desktop = this._homeFinanceStoryMedia.matches;
+      if (!desktop || !this.canSeeHomeFinanceSummary()) {
+          if (host.querySelector('.home-fin-story')) {
+              import('../financeiro/homeStoryDesktop.js').then((m) => m.unmountHomeFinanceStory(host)).catch(() => {});
+          }
+          return;
+      }
+      import('../financeiro/homeStoryDesktop.js')
+          .then((m) => m.mountHomeFinanceStory(host, { mesAno, force }))
+          .catch((error) => console.warn('Painel de storytelling indisponível:', error));
   },
 
   isRemovedLegacyApp(appId) {
