@@ -369,7 +369,7 @@ export function opcaoCamada(n, id) {
 }
 
 /** Troca a camada sem refazer request nem recriar o gráfico. */
-export function aplicarCamada(story, n, id) {
+export function aplicarCamada(story, n, id, { aplicarGrafico = true } = {}) {
   if (!story || !n) return;
   camadaAtiva = CAMADAS.some((c) => c.id === id) ? id : 'pix_debito';
   const camada = dadosCamada(n, camadaAtiva);
@@ -394,7 +394,7 @@ export function aplicarCamada(story, n, id) {
   const lista = story.querySelector('[data-story-lista]');
   if (lista) lista.innerHTML = listaHtml(n, camada);
   const chartEl = story.querySelector('[data-story-ritmo]');
-  if (chartEl) getChart(chartEl).setOption(opcaoCamada(n, camadaAtiva));
+  if (chartEl && aplicarGrafico) getChart(chartEl).setOption(opcaoCamada(n, camadaAtiva));
 }
 
 function bindTabs(story) {
@@ -427,6 +427,21 @@ function ensureResizeObserver(story) {
 }
 
 let inflight = null;
+
+/** Única chamada GET /api/financeiro-narrativa por mês em voo; compartilhada pelo desktop e pela folha mobile. */
+export async function buscarNarrativa(mesAno) {
+  if (!inflight || inflight.mesAno !== mesAno) {
+    inflight = {
+      mesAno,
+      promise: fetch('/api/financeiro-narrativa?mes_ano=' + encodeURIComponent(mesAno), { cache: 'no-store' })
+        .then(async (res) => { if (!res.ok) throw new Error('narrativa indisponível'); return res.json(); })
+        .finally(() => { inflight = null; }),
+    };
+  }
+  const data = await inflight.promise;
+  if (data?.mes_ano !== mesAno || !data?.ritmo) throw new Error('narrativa inválida');
+  return data;
+}
 let lastKey = '';
 let lastData = null;
 let lastAt = 0;
@@ -441,16 +456,7 @@ export async function mountHomeFinanceStory(host, { mesAno, force = false } = {}
   let story = host.querySelector('.home-fin-story');
   try {
     if (force || !lastData || lastKey !== mesAno || Date.now() - lastAt > 30000) {
-      if (!inflight || inflight.mesAno !== mesAno) {
-        inflight = {
-          mesAno,
-          promise: fetch('/api/financeiro-narrativa?mes_ano=' + encodeURIComponent(mesAno), { cache: 'no-store' })
-            .then(async (res) => { if (!res.ok) throw new Error('narrativa indisponível'); return res.json(); })
-            .finally(() => { inflight = null; }),
-        };
-      }
-      const pedido = inflight;
-      const data = await pedido.promise;
+      const data = await buscarNarrativa(mesAno);
       if (data?.mes_ano !== mesAno || !data?.ritmo) throw new Error('narrativa inválida');
       lastData = data;
       lastKey = mesAno;

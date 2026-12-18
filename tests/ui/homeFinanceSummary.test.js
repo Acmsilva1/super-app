@@ -91,7 +91,12 @@ describe('card do resumo financeiro na tela inicial', () => {
     const banner = host.querySelector('.home-fin-banner[data-home-fin-open]');
     expect(banner).not.toBeNull();
     expect(texto).not.toContain('Abrir Financeiro');
-    expect(host.querySelector('button')).toBeNull();
+    // Único botão permitido no card: o gatilho discreto "História" (abre a História do mês no mobile).
+    const botoes = [...host.querySelectorAll('button')];
+    expect(botoes).toHaveLength(1);
+    expect(botoes[0].matches('.home-fin-story-trigger[data-home-story-open]')).toBe(true);
+    expect(botoes[0].getAttribute('aria-label')).toBe('Abrir História do mês');
+    expect(banner.contains(botoes[0])).toBe(false);
     expect(banner.querySelector('.home-fin-banner__hero')).toBeNull();
     const itens = [...banner.querySelectorAll('.home-fin-banner__item')].map((li) => li.textContent);
     expect(itens).toEqual(['Receita do mêsR$ 28.027,24', 'Despesas fixasR$ 14.779,24', 'Gastos PIX / débitoR$ 3.829,77', 'Poupança acumuladaR$ 9.000,00']);

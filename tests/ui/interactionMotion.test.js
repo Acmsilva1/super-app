@@ -27,6 +27,6 @@ describe('feedback de interação', () => {
   });
 
   it('invalida a versão em cache do tema após alterar as animações', () => {
-    expect(indexHtml).toContain('bank-theme.css?v=2026-12-18-home-story-v1');
+    expect(indexHtml).toContain('bank-theme.css?v=2026-12-18-home-story-v2');
   });
 });

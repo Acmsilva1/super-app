@@ -90,6 +90,7 @@ export const appsMethods = {
   async refreshHomeFinanceSummary({ force = false } = {}) {
       const host = document.getElementById('homeFinanceSummary');
       if (!host) return;
+      this.bindHomeFinanceStoryMobileTrigger();
       if (!this.canSeeHomeFinanceSummary()) {
           host.hidden = true;
           host.replaceChildren();
@@ -142,7 +143,7 @@ export const appsMethods = {
           paint(`<div class="home-fin-banner" data-home-fin-open tabindex="0" title="Abrir Financeiro" aria-labelledby="homeFinanceSummaryTitle">${label}
                 ${vazio ? '<p class="home-fin-banner__status" role="status">Sem lançamentos neste mês ainda.</p>' : ''}
                 <ul class="home-fin-banner__grid">${itens.map((item) => `<li class="home-fin-banner__item"><span class="home-fin-banner__item-label">${escapeHtml(item.label)}</span><span class="home-fin-banner__item-value${tone(item)}">${escapeHtml(money(item.value))}</span></li>`).join('')}</ul>
-            </div>`);
+            </div><button type="button" class="home-fin-story-trigger" data-home-story-open aria-label="Abrir História do mês" aria-haspopup="dialog"><i class="fas fa-chart-line" aria-hidden="true"></i><span>História</span></button>`);
           this._homeFinanceSummaryAt = Date.now();
           this._homeFinanceSummaryMes = mesAno;
           this.syncHomeFinanceStory(mesAno, { force });
@@ -154,6 +155,32 @@ export const appsMethods = {
       } finally {
           this._homeFinanceSummaryLoading = false;
       }
+  },
+
+  /**
+   * Mobile (< 1024px): toque no ícone "História" do card abre a folha em tela cheia.
+   * O módulo (e o ECharts) só é baixado nesse toque. Listener delegado no document, então
+   * repinturas do resumo da home nunca perdem o gatilho.
+   */
+  bindHomeFinanceStoryMobileTrigger() {
+      if (this._homeFinanceStoryMobileBound) return;
+      this._homeFinanceStoryMobileBound = true;
+      document.addEventListener('click', (e) => {
+          const btn = e.target.closest?.('[data-home-story-open]');
+          if (!btn) return;
+          e.preventDefault();
+          e.stopPropagation();
+          this.openHomeFinanceStoryMobile(btn);
+      });
+  },
+
+  openHomeFinanceStoryMobile(trigger) {
+      if (!this.canSeeHomeFinanceSummary()) return;
+      if (typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 1024px)').matches) return;
+      const mesAno = this.getMesAnoAtual();
+      import('../financeiro/homeStoryMobile.js')
+          .then((m) => m.openHomeStoryMobile({ mesAno, trigger }))
+          .catch((error) => console.warn('História do mês indisponível:', error));
   },
 
   /**

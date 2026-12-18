@@ -295,6 +295,7 @@ export class SuperApp {
       document.getElementById('notificationsBtn')?.addEventListener('click', () => {
           this.openNotificationsModal();
       });
+      this.bindHomeFinanceStoryMobileTrigger?.();
       document.getElementById('homeFinanceSummary')?.addEventListener('click', (e) => {
           if (e.target.closest('[data-home-fin-retry]')) {
               this.refreshHomeFinanceSummary({ force: true });
