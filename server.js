@@ -226,6 +226,13 @@ export function createApp({ readinessProbe = createReadinessProbe() } = {}) {
     res.sendFile(path.join(builtFront ? distDir() : __dirname, 'index.html'));
   });
 
+  // O PWA abre em /index.html (start_url do manifest). Com build, entrega o mesmo dist de "/";
+  // o index.html fonte usa imports "nus" (ex.: echarts/core) que o navegador não resolve.
+  app.get('/index.html', (req, res) => {
+    setStaticHeaders(res, 'index.html');
+    res.sendFile(path.join(builtFront ? distDir() : __dirname, 'index.html'));
+  });
+
   app.get('/:file', (req, res, next) => {
     const name = req.params.file;
     if (!isPublicRootFile(name)) return next();

@@ -71,3 +71,25 @@ describe('build do front (dist)', () => {
     expect(source.text).not.toContain('/assets/');
   });
 });
+
+describe('PWA em /index.html (start_url do manifest)', () => {
+  it('com build, /index.html entrega o dist igual a /, sem o código-fonte com imports nus', async () => {
+    const manifest = JSON.parse(readFileSync(path.join(root, 'manifest.json'), 'utf8'));
+    expect(manifest.start_url).toBe('/index.html');
+    const rootPage = await request(app).get('/');
+    const page = await request(app).get('/index.html');
+    expect(page.status).toBe(200);
+    expect(page.headers['cache-control']).toContain('no-store');
+    expect(page.text).toBe(rootPage.text);
+    expect(page.text).toContain('/assets/');
+    expect(page.text).not.toContain('/features/app/main.js');
+  });
+
+  it('SERVE_SOURCE=true mantém o código-fonte em /index.html', async () => {
+    process.env.SERVE_SOURCE = 'true';
+    const page = await request(createApp()).get('/index.html');
+    delete process.env.SERVE_SOURCE;
+    expect(page.status).toBe(200);
+    expect(page.text).toContain('/features/app/main.js');
+  });
+});
