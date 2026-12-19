@@ -718,7 +718,18 @@ export const financeiroMethods = {
           return;
       }
       if (el._mesCheckInterval) clearInterval(el._mesCheckInterval);
-      const screen = this.normalizeFinanceScreen(el.getAttribute('data-finance-screen'));
+      let screen = this.normalizeFinanceScreen(el.getAttribute('data-finance-screen'));
+      // Evolução financeira existe só na visão desktop (>= 1024px); no mobile volta para a visão geral.
+      const financeDesktopQuery = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 1024px)') : null;
+      if (screen === 'tendencia' && financeDesktopQuery && !financeDesktopQuery.matches) screen = 'hub';
+      if (financeDesktopQuery && !el._financeTrendMedia) {
+          el._financeTrendMedia = true;
+          financeDesktopQuery.addEventListener?.('change', (event) => {
+              if (!event.matches && el.isConnected && el.getAttribute('data-finance-screen') === 'tendencia') {
+                  this.navigateFinanceScreen(el, 'hub');
+              }
+          });
+      }
       el.setAttribute('data-finance-screen', screen);
 
       const money = (value) => this.formatMoneyBr(Number(value || 0));
