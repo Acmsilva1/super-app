@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  CONTA_FIXA_REPLICATE_MIN_MES,
+  currentMesAnoBrazil,
+  canReplicateContaFixaForMes,
   defaultContaFixaUntilMesAno,
   buildReplicationSlotsFromStart,
   buildInsertPayloadFromSlot,
@@ -31,7 +32,11 @@ describe('buildReplicationSlotsFromStart', () => {
     expect(slots[0].mes_ano).toBe('2027-01');
     expect(slots[slots.length - 1].mes_ano).toBe('2028-12');
     expect(slots.every((s) => s.serie_id === 's1')).toBe(true);
-    expect(CONTA_FIXA_REPLICATE_MIN_MES).toBe('2027-01');
+    expect(defaultContaFixaUntilMesAno('2026-12')).toBe('2027-12');
+    expect(currentMesAnoBrazil(new Date('2027-01-01T01:30:00.000Z'))).toBe('2026-12');
+    expect(canReplicateContaFixaForMes('2026-11', '2026-12')).toBe(false);
+    expect(canReplicateContaFixaForMes('2026-12', '2026-12')).toBe(true);
+    expect(canReplicateContaFixaForMes('2027-01', '2026-12')).toBe(true);
   });
 
   it('parcelas geram sequência contínua sem depender de cópia mês a mês', () => {

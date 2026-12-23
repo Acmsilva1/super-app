@@ -3,6 +3,7 @@ import { SuperAppAuth } from './auth.js';
 import { fixaStatusOptimisticPatch, fixaStatusServerPatch, renderFixasList, renderRowActions, splitFixas } from '../financeiro/fixasView.js';
 import { patchFixaRowInDom } from '../financeiro/fixasPatch.js';
 import { resumoMensalFromData, resumoMensalRowsHtml } from '../financeiro/resumoMensal.js';
+import { canReplicateContaFixaForMes, defaultContaFixaUntilMesAno } from '../financeiro/service/despesaFixaReplication.js';
 
 /** Métodos do SuperApp: financeiro. Aplicados ao protótipo em superApp.js. */
 export const financeiroMethods = {
@@ -1630,30 +1631,25 @@ export const financeiroMethods = {
               metodoEl.value = 'debito_pix';
           }
 
-          // Guardrail a partir de 2027-01: pergunta se replica nome/valor à frente.
+          // Regra dinâmica: só pergunta se replica conta fixa à frente no mês atual ou futuro (mesAno >= mesAtual).
+          // Meses passados alteram apenas aquele mês; parcelas são sempre estáticas na edição.
           payload.replicar_futuro = false;
-          if (tipoVal === 'despesa_fixa' && mesAnoPayload >= '2027-01') {
-              if (payload.conta_fixa && !payload.parcelas) {
-                  const yy = Number(mesAnoPayload.slice(0, 4));
-                  const untilAno = yy + 1;
-                  const mesLabel = this.formatMesAnoLabel(mesAnoPayload);
-                  const untilLabel = this.formatMesAnoLabel(`${untilAno}-12`);
-                  const wantsReplicate = await this.showConfirm(
-                      'Replicar conta fixa?',
-                      `Deseja aplicar nome e valor a todos os meses a partir de ${mesLabel} até ${untilLabel}? Meses anteriores não serão alterados.`,
-                      { confirmLabel: 'Sim, replicar', cancelLabel: 'Só este mês' }
-                  );
-                  payload.replicar_futuro = !!wantsReplicate;
-              } else if (payload.parcelas && !payload.conta_fixa && item?.id) {
-                  const pa = payload.parcela_atual;
-                  const pt = payload.parcela_total;
-                  const wantsReplicate = await this.showConfirm(
-                      'Replicar nas demais parcelas?',
-                      `Deseja aplicar nome e valor às parcelas seguintes (da ${pa} até a ${pt})? Parcelas já passadas não serão alteradas.`,
-                      { confirmLabel: 'Sim, replicar', cancelLabel: 'Só esta parcela' }
-                  );
-                  payload.replicar_futuro = !!wantsReplicate;
-              }
+          const mesAtual = this.getMesAnoAtual();
+          if (
+              tipoVal === 'despesa_fixa'
+              && payload.conta_fixa
+              && !payload.parcelas
+              && canReplicateContaFixaForMes(mesAnoPayload, mesAtual)
+          ) {
+              const untilMesAno = defaultContaFixaUntilMesAno(mesAnoPayload);
+              const mesLabel = this.formatMesAnoLabel(mesAnoPayload);
+              const untilLabel = this.formatMesAnoLabel(untilMesAno);
+              const wantsReplicate = await this.showConfirm(
+                  'Replicar conta fixa?',
+                  `Deseja aplicar nome e valor a todos os meses a partir de ${mesLabel} até ${untilLabel}? Meses anteriores não serão alterados.`,
+                  { confirmLabel: 'Sim, replicar', cancelLabel: 'Só este mês' }
+              );
+              payload.replicar_futuro = !!wantsReplicate;
           }
 
           const saveBtn = overlay.querySelector('[data-action="modal-save"]');

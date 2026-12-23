@@ -17,7 +17,8 @@ export {
 
 
 export {
-  CONTA_FIXA_REPLICATE_MIN_MES,
+  currentMesAnoBrazil,
+  canReplicateContaFixaForMes,
   defaultContaFixaUntilMesAno,
   buildReplicationSlotsFromStart,
   seriesDefinitionsFromYearRows,

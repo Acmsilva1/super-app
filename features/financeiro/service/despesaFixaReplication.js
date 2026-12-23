@@ -44,8 +44,26 @@ function extractBrazilDateTimeParts(dateLike) {
   };
 }
 
-/** Corte operacional: replicação opt-in de conta fixa só a partir deste mês. */
-export const CONTA_FIXA_REPLICATE_MIN_MES = '2027-01';
+/** Mês civil atual (YYYY-MM) no fuso America/Sao_Paulo. */
+export function currentMesAnoBrazil(now = new Date()) {
+  const parts = extractBrazilDateTimeParts(now);
+  if (!parts) {
+    const d = new Date();
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+  }
+  return `${parts.year}-${String(parts.month).padStart(2, '0')}`;
+}
+
+/**
+ * Replicação opt-in de conta fixa só é permitida no mês atual ou em meses futuros (mesAno >= mesAtual).
+ * Meses passados alteram apenas aquele mês, preservando o mês atual e os futuros.
+ */
+export function canReplicateContaFixaForMes(mesAno, currentMesAno = currentMesAnoBrazil()) {
+  const target = String(mesAno || '').trim();
+  const current = String(currentMesAno || '').trim();
+  if (!/^\d{4}-\d{2}$/.test(target) || !/^\d{4}-\d{2}$/.test(current)) return false;
+  return target >= current;
+}
 
 export function defaultContaFixaUntilMesAno(mesAno) {
   const { ano } = parseMesAno(mesAno);
