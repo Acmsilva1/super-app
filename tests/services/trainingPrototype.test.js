@@ -99,6 +99,7 @@ it('categoria é opcional, aparece como selo, pode ser trocada e removida',async
  expect(readTrainings(profile)[0].grupos[0].exercicios[1]).not.toHaveProperty('categoria');
  expect(root.innerHTML).toContain('<span class="training-category-pill">Peito</span>');
  expect(root.innerHTML.match(/<span class="training-category-pill">/g)).toHaveLength(1);
+ await click('new-exercise');
  for(const label of ['Peito','Costas','Ombros','Trapézio','Bíceps','Tríceps','Antebraço','Quadríceps','Posterior de coxa','Glúteos','Adutores / Abdutores','Panturrilha','Abdômen / Core','Cárdio / Funcional'])expect(root.innerHTML).toContain(`>${label}</option>`);
  const id=readTrainings(profile)[0].grupos[0].exercicios[0].id;
  await click('edit-exercise',id);expect(root.innerHTML).toContain('<option value="peito" selected>');
@@ -127,7 +128,7 @@ it('editar exercício abre um modal com nome e categoria; cancelar, Escape e o f
  expect(root.innerHTML).not.toContain('<label>Adicionar exercício');
  await click('cancel-exercise');
  expect(root.innerHTML).not.toContain('data-training-exercise-modal');
- expect(root.innerHTML).toContain('<label>Adicionar exercício');
+ expect(root.innerHTML).toContain('data-training-action="new-exercise"');
  expect(readTrainings(profile)[0].grupos[0].exercicios[0]).toMatchObject({nome:'Supino',categoria:'peito'});
  await click('edit-exercise',id);
  await root.handlers.keydown({key:'Escape',preventDefault(){}});
