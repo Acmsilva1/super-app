@@ -213,39 +213,86 @@ describe('Edição e criação de conta fixa com regra dinâmica (mesAno >= mesA
   });
 });
 
-describe('Edição de parcelas é estática (não propaga para parcelas futuras)', () => {
+describe('Edição de parcelas com replicação opt-in (mesAno >= mesAtual)', () => {
+  const carro = (extra) => parcelaRow({ serie_id: null, descricao: 'financiamento carro', valor: 1570.01, parcela_total: 48, ...extra });
   beforeEach(() => {
     holder.db = createFakePostgrest({
       tb_despesas_fixas: [
-        parcelaRow({ id: 21, parcela_atual: 1, parcela_total: 4, created_at: '2026-11-05T12:00:00.000Z', status: 'pago' }),
-        parcelaRow({ id: 22, parcela_atual: 2, parcela_total: 4, created_at: '2026-12-05T12:00:00.000Z' }),
-        parcelaRow({ id: 23, parcela_atual: 3, parcela_total: 4, created_at: '2027-01-05T12:00:00.000Z' }),
-        parcelaRow({ id: 24, parcela_atual: 4, parcela_total: 4, created_at: '2027-02-05T12:00:00.000Z' }),
+        carro({ id: 31, parcela_atual: 1, created_at: '2026-10-05T12:00:00.000Z', status: 'pago' }),
+        carro({ id: 32, parcela_atual: 2, created_at: '2026-11-05T12:00:00.000Z', status: 'pago' }),
+        carro({ id: 33, parcela_atual: 3, created_at: '2026-12-05T12:00:00.000Z' }),
+        carro({ id: 34, parcela_atual: 4, created_at: '2027-01-05T12:00:00.000Z' }),
+        carro({ id: 35, parcela_atual: 5, created_at: '2027-02-05T12:00:00.000Z' }),
+        parcelaRow({ id: 99, descricao: 'Outra compra', valor: 10, parcela_atual: 4, parcela_total: 48, created_at: '2027-01-06T12:00:00.000Z' }),
       ],
     });
   });
 
-  it('editar parcela altera apenas a parcela editada mesmo se replicar_futuro=true vier no body', async () => {
-    const res = await atualizarRegistro({
-      id: 22,
-      tipo_registro: 'despesa_fixa',
-      descricao: 'Notebook (desconto)',
-      valor: 420,
-      conta_fixa: false,
-      parcelas: true,
-      parcela_atual: 2,
-      parcela_total: 4,
-      mes_ano: '2026-12',
-      replicar_futuro: true,
-    }, ctx);
+  const editar = (id, mesAno, replicar, extra = {}) => atualizarRegistro({
+    id,
+    tipo_registro: 'despesa_fixa',
+    descricao: 'Financiamento carro',
+    valor: 1600,
+    conta_fixa: false,
+    parcelas: true,
+    parcela_atual: 3,
+    parcela_total: 48,
+    mes_ano: mesAno,
+    replicar_futuro: replicar,
+    ...extra,
+  }, ctx);
 
+  const byId = (id) => holder.db.rows('tb_despesas_fixas').find((r) => r.id === id);
+
+  it('parcela legada sem serie_id no mês atual com replicar_futuro=true propaga renome com maiúscula e valor para as seguintes, sem mexer nas anteriores', async () => {
+    const res = await editar(33, '2026-12', true);
+    expect(res.status).toBe(200);
+    expect(res.data.replicado_futuro).toBe(true);
+
+    expect(byId(31)).toMatchObject({ descricao: 'financiamento carro', valor: 1570.01 });
+    expect(byId(32)).toMatchObject({ descricao: 'financiamento carro', valor: 1570.01 });
+    expect(byId(33)).toMatchObject({ descricao: 'Financiamento carro', valor: 1600 });
+    expect(byId(34)).toMatchObject({ descricao: 'Financiamento carro', valor: 1600 });
+    expect(byId(35)).toMatchObject({ descricao: 'Financiamento carro', valor: 1600 });
+    expect(byId(99)).toMatchObject({ descricao: 'Outra compra', valor: 10 });
+  });
+
+  it('parcela com serie_id em mês futuro com replicar_futuro=true propaga para as seguintes', async () => {
+    holder.db = createFakePostgrest({
+      tb_despesas_fixas: [
+        carro({ id: 41, serie_id: 'serie-carro', parcela_atual: 3, created_at: '2026-12-05T12:00:00.000Z' }),
+        carro({ id: 42, serie_id: 'serie-carro', parcela_atual: 4, created_at: '2027-01-05T12:00:00.000Z' }),
+        carro({ id: 43, serie_id: 'serie-carro', parcela_atual: 5, created_at: '2027-02-05T12:00:00.000Z' }),
+        carro({ id: 44, serie_id: 'serie-carro', parcela_atual: 6, created_at: '2027-03-05T12:00:00.000Z' }),
+      ],
+    });
+    const res = await editar(42, '2027-01', true, { parcela_atual: 4 });
+    expect(res.status).toBe(200);
+    expect(res.data.replicado_futuro).toBe(true);
+    expect(byId(41)).toMatchObject({ descricao: 'financiamento carro', valor: 1570.01 });
+    expect(byId(42)).toMatchObject({ descricao: 'Financiamento carro', valor: 1600 });
+    expect(byId(43)).toMatchObject({ descricao: 'Financiamento carro', valor: 1600 });
+    expect(byId(44)).toMatchObject({ descricao: 'Financiamento carro', valor: 1600 });
+  });
+
+  it('replicar_futuro=false altera só a parcela editada', async () => {
+    const res = await editar(33, '2026-12', false);
     expect(res.status).toBe(200);
     expect(res.data.replicado_futuro).toBeUndefined();
+    expect(byId(33)).toMatchObject({ descricao: 'Financiamento carro', valor: 1600 });
+    for (const id of [31, 32, 34, 35]) {
+      expect(byId(id)).toMatchObject({ descricao: 'financiamento carro', valor: 1570.01 });
+    }
+  });
 
-    const rows = holder.db.rows('tb_despesas_fixas');
-    expect(rows.find((r) => r.id === 21)).toMatchObject({ descricao: 'Notebook', valor: 500 });
-    expect(rows.find((r) => r.id === 22)).toMatchObject({ descricao: 'Notebook (desconto)', valor: 420 });
-    expect(rows.find((r) => r.id === 23)).toMatchObject({ descricao: 'Notebook', valor: 500 });
-    expect(rows.find((r) => r.id === 24)).toMatchObject({ descricao: 'Notebook', valor: 500 });
+  it('parcela em mês passado (mesAno < mesAtual) altera só aquela parcela mesmo com replicar_futuro=true', async () => {
+    const res = await editar(32, '2026-11', true, { parcela_atual: 2 });
+    expect(res.status).toBe(200);
+    expect(res.data.replicado_futuro).toBeUndefined();
+    expect(byId(32)).toMatchObject({ descricao: 'Financiamento carro', valor: 1600 });
+    expect(byId(31)).toMatchObject({ descricao: 'financiamento carro', valor: 1570.01 });
+    for (const id of [33, 34, 35]) {
+      expect(byId(id)).toMatchObject({ descricao: 'financiamento carro', valor: 1570.01 });
+    }
   });
 });

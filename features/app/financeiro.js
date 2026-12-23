@@ -1632,7 +1632,7 @@ export const financeiroMethods = {
           }
 
           // Regra dinâmica: só pergunta se replica conta fixa à frente no mês atual ou futuro (mesAno >= mesAtual).
-          // Meses passados alteram apenas aquele mês; parcelas são sempre estáticas na edição.
+          // Meses passados alteram apenas aquele mês.
           payload.replicar_futuro = false;
           const mesAtual = this.getMesAnoAtual();
           if (
@@ -1648,6 +1648,21 @@ export const financeiroMethods = {
                   'Replicar conta fixa?',
                   `Deseja aplicar nome e valor a todos os meses a partir de ${mesLabel} até ${untilLabel}? Meses anteriores não serão alterados.`,
                   { confirmLabel: 'Sim, replicar', cancelLabel: 'Só este mês' }
+              );
+              payload.replicar_futuro = !!wantsReplicate;
+          } else if (
+              tipoVal === 'despesa_fixa'
+              && payload.parcelas
+              && !payload.conta_fixa
+              && item?.id
+              && canReplicateContaFixaForMes(mesAnoPayload, mesAtual)
+          ) {
+              const pa = payload.parcela_atual;
+              const pt = payload.parcela_total;
+              const wantsReplicate = await this.showConfirm(
+                  'Replicar nas demais parcelas?',
+                  `Deseja aplicar nome e valor às parcelas seguintes (da ${pa} até a ${pt})? Parcelas já passadas não serão alteradas.`,
+                  { confirmLabel: 'Sim, replicar', cancelLabel: 'Só esta parcela' }
               );
               payload.replicar_futuro = !!wantsReplicate;
           }
