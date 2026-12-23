@@ -1,4 +1,5 @@
 import { CARRO_JULIANA_PARCELAS } from '../data/carroJulianaParcelas.js';
+import { ODONTO_TRATAMENTO_PARCELAS } from '../data/odontoTratamentoParcelas.js';
 
 /** Catálogo usado pelo alerta (fonte PDF real). */
 export const CARNES_PARA_ALERTA = [
@@ -8,6 +9,13 @@ export const CARNES_PARA_ALERTA = [
     banco: 'Bradesco Financiamento',
     contrato: '0001 42.5.029738-4',
     parcelas: CARRO_JULIANA_PARCELAS,
+  },
+  {
+    id: 'odonto-tratamento',
+    titulo: 'boleto odonto tratamento',
+    banco: 'Asaas',
+    contrato: 'AMO SORRIR IMPLANTES',
+    parcelas: ODONTO_TRATAMENTO_PARCELAS,
   },
 ];
 

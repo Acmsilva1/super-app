@@ -37,3 +37,12 @@ it('marca e desmarca parcela paga no mock offline', async () => {
 it('recusa carnê desconhecido', async () => {
   expect((await call('POST', { carne_id: 'inexistente', parcela_numero: 1, pago: true })).code).toBe(400);
 });
+
+it('aceita marcar parcela do carnê boleto odonto tratamento', async () => {
+  expect((await call('POST', { carne_id: 'odonto-tratamento', parcela_numero: 1, pago: true })).code).toBe(200);
+  expect((await call('GET')).body.rows).toEqual([
+    expect.objectContaining({ carne_id: 'odonto-tratamento', parcela_numero: 1 }),
+  ]);
+  expect((await call('POST', { carne_id: 'odonto-tratamento', parcela_numero: 1, pago: false })).code).toBe(200);
+  expect((await call('GET')).body.rows).toEqual([]);
+});

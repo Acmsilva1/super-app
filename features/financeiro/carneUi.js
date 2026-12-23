@@ -1,10 +1,11 @@
 import { CARRO_JULIANA_PARCELAS } from './data/carroJulianaParcelas.js';
+import { ODONTO_TRATAMENTO_PARCELAS } from './data/odontoTratamentoParcelas.js';
 import { formatLinhaDigitavel, onlyDigits, renderItfFromLinhaDigitavel } from './boletoFebraban.js';
 
 const STORAGE_KEY = 'superapp_carne_pago_v1';
 const PAGO_API = '/api/financeiro?recurso=carne-pago';
 const PARCELAS_PAGE_SIZE = 10;
-const CARNE_SYNC_IDS = new Set(['carro-juliana']);
+const CARNE_SYNC_IDS = new Set(['carro-juliana', 'odonto-tratamento']);
 
 /** Toast leve — import dinâmico para não quebrar a prévia estática (sem /lib público). */
 async function notify(message) {
@@ -31,6 +32,18 @@ const CARNES = [
     contrato: '0001 42.5.029738-4',
     fonte: 'pdf',
     parcelas: CARRO_JULIANA_PARCELAS.map((row) => ({
+      ...row,
+      linhaDigitavel: formatLinhaDigitavel(row.linhaDigitavel),
+      fonte: 'pdf',
+    })),
+  },
+  {
+    id: 'odonto-tratamento',
+    titulo: 'boleto odonto tratamento',
+    banco: 'Asaas',
+    contrato: 'AMO SORRIR IMPLANTES',
+    fonte: 'pdf',
+    parcelas: ODONTO_TRATAMENTO_PARCELAS.map((row) => ({
       ...row,
       linhaDigitavel: formatLinhaDigitavel(row.linhaDigitavel),
       fonte: 'pdf',
