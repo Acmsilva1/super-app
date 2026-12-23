@@ -10,7 +10,7 @@
     "predev": "node scripts/sync-app-version.cjs",
     "build": "node scripts/sync-app-version.cjs && vite build && echo Build complete",
     "test:security": "node scripts/check-security.mjs && node scripts/check-xss.mjs",
-    "test": "npm run test:ux && vitest run --pool threads",
+    "test": "npm run test:ux && vitest run",
     "test:ux": "node scripts/ux-component-analyst.cjs --path index.html --path api --path features --path lib",
     "doc:validate": "node scripts/doc-cli.cjs validate",
     "doc:sync": "node scripts/doc-cli.cjs sync",
