@@ -1,0 +1,87 @@
+/* Busca semântica das abas Despesas fixas e Extrato diário. */
+.fin-search {
+  margin: 0 0 0.75rem;
+}
+
+.fin-search__field {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.35rem 0 0.85rem;
+  border: 1px solid var(--bk-line, #e2e4e8);
+  border-radius: 12px;
+  background: var(--bk-surface, #fff);
+  color: var(--bk-ink, #1b1d21);
+}
+
+.fin-search__field:focus-within {
+  border-color: var(--bk-primary, #c00);
+  box-shadow: 0 0 0 3px var(--bk-focus, rgba(204, 0, 0, 0.28));
+}
+
+.fin-search__icon {
+  color: var(--bk-muted, #6b7079);
+  font-size: 0.9rem;
+}
+
+.fin-search__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 2.75rem;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.95rem;
+}
+
+.fin-search__input::placeholder {
+  color: var(--bk-muted, #6b7079);
+}
+
+.fin-search__input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.fin-search__clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--bk-muted, #6b7079);
+  cursor: pointer;
+}
+
+.fin-search__clear:hover {
+  background: var(--bk-bg, #f2f3f5);
+  color: var(--bk-ink, #1b1d21);
+}
+
+.fin-search__clear:focus-visible {
+  outline: 2px solid var(--bk-primary, #c00);
+  outline-offset: 1px;
+}
+
+.fin-search__summary {
+  margin: 0.4rem 0.25rem 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--bk-muted, #6b7079);
+}
+
+.fin-search-near {
+  background: var(--bk-pos-soft, #e6f4ec);
+  color: var(--bk-pos, #0b7a3e);
+}
+
+.fin-search [hidden],
+.fin-list .fin-entry[hidden],
+.fin-list .fin-empty[hidden] {
+  display: none;
+}

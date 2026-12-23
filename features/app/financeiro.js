@@ -3,6 +3,13 @@ import { SuperAppAuth } from './auth.js';
 import { fixaStatusOptimisticPatch, fixaStatusServerPatch, renderFixasList, renderRowActions, splitFixas } from '../financeiro/fixasView.js';
 import { patchFixaRowInDom } from '../financeiro/fixasPatch.js';
 import { resumoMensalFromData, resumoMensalRowsHtml } from '../financeiro/resumoMensal.js';
+import {
+  applyFinanceSearch,
+  captureFinanceSearchFocus,
+  mountFinanceSearch,
+  renderFinanceSearchHtml,
+  restoreFinanceSearchFocus,
+} from '../financeiro/semanticSearchUi.js';
 import { canReplicateContaFixaForMes, defaultContaFixaUntilMesAno } from '../financeiro/service/despesaFixaReplication.js';
 
 /** Métodos do SuperApp: financeiro. Aplicados ao protótipo em superApp.js. */
@@ -586,6 +593,8 @@ export const financeiroMethods = {
           };
           // Atualiza só a linha e os totais; recorre à tela inteira se a linha não estiver visível.
           if (!patchFixaRowInDom(el, rows, id, deps)) this.renderFinanceiroOptimistic(el, 'data');
+          // Com busca ativa, reaplica o filtro para a linha movida respeitar o resultado.
+          else if (el._finSearch?.fixas) applyFinanceSearch(el, this.financeSearchDeps());
           // Mantém o mapa usado por editar/replicar apontando para a linha atual.
           const itemMap = store.state.view?.itemMap;
           const current = rows?.find((item) => String(item.id) === String(id));
@@ -607,6 +616,17 @@ export const financeiroMethods = {
   financeiroSectionForType(tipo) {
       if (tipo === 'poupanca' || tipo === 'meta_poupanca') return 'poupanca';
       return 'data';
+  },
+
+  /** Dados e formatação usados pela busca semântica das abas fixas e extrato. */
+  financeSearchDeps() {
+      return {
+          rowsFor: (scope) => {
+              const tabelas = this.stores.financeiro.state.data?.tabelas || {};
+              return (scope === 'fixas' ? tabelas.despesas_fixas : tabelas.gastos_variados) || [];
+          },
+          money: (value) => this.formatMoneyBr(Number(value || 0)),
+      };
   },
 
   renderFinanceiroOptimistic(el, section) {
@@ -719,6 +739,7 @@ export const financeiroMethods = {
           return;
       }
       if (el._mesCheckInterval) clearInterval(el._mesCheckInterval);
+      const searchFocus = captureFinanceSearchFocus(el);
       let screen = this.normalizeFinanceScreen(el.getAttribute('data-finance-screen'));
       // Evolução financeira existe só na visão desktop (>= 1024px); no mobile volta para a visão geral.
       const financeDesktopQuery = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 1024px)') : null;
@@ -809,7 +830,7 @@ export const financeiroMethods = {
           totalPago: totalPagoFixas,
       } = splitFixas(despesasFixas);
 
-      const mkRowGasto = (r) => `<li class="fin-entry">
+      const mkRowGasto = (r) => `<li class="fin-entry" data-finance-row-id="${escapeHtml(String(r.id ?? ''))}">
                         <div class="fin-entry__main">
                             <span class="fin-entry__title" title="${escapeHtml(r.descricao || '')}">${escapeHtml(r.descricao || '')}</span>
                             <span class="fin-entry__meta">${entryDate(r, true)}${rowActions(r, r.tipo_registro || 'gasto_variado')}</span>
@@ -901,6 +922,7 @@ export const financeiroMethods = {
                         </div>` : '';
           bodyHtml = `
                         ${importHtml}
+                        ${despesasFixas.length ? renderFinanceSearchHtml('fixas') : ''}
                         <div class="list-split" data-list-split="fin-fixas">
                             <div class="list-split__tabs" role="tablist" aria-label="Despesas fixas">
                                 <button type="button" role="tab" class="list-split__tab is-active" id="fin-fixas-tab-pendentes" aria-controls="fin-fixas-panel-pendentes" aria-selected="true" data-list-split-tab="0">Pendentes <span class="list-split__count">${fixasPendentes.length}</span></button>
@@ -927,7 +949,7 @@ export const financeiroMethods = {
                             <span class="fin-tag fin-tag--neg">Pendente ${money(totalPendenteFixas)}</span>
                         </div>`;
       } else if (screen === 'extrato') {
-          bodyHtml = `<ul class="fin-list" data-paginate="fin-extrato" data-paginate-context="${escapeHtml(mesAno)}" aria-label="Extrato diário">${gastosVariados.length ? gastosVariados.map(mkRowGasto).join('') : emptyItem('Nenhum lançamento em débito / PIX neste mês.')}</ul>`;
+          bodyHtml = `${gastosVariados.length ? renderFinanceSearchHtml('extrato') : ''}<ul class="fin-list" data-paginate="fin-extrato" data-paginate-context="${escapeHtml(mesAno)}" aria-label="Extrato diário">${gastosVariados.length ? gastosVariados.map(mkRowGasto).join('') : emptyItem('Nenhum lançamento em débito / PIX neste mês.')}</ul>`;
           footerHtml = `
                         <div class="fin-footer__row">
                             <div class="fin-footer__item"><span class="fin-footer__label">Receita do mês</span><span class="fin-footer__value is-pos">${money(receitasVal)}</span></div>
@@ -1057,6 +1079,11 @@ export const financeiroMethods = {
               shell?.style.setProperty('--fin-footer-h', `${footer.offsetHeight}px`);
           });
           el._financeFooterObserver.observe(footer);
+      }
+
+      if (screen === 'fixas' || screen === 'extrato') {
+          mountFinanceSearch(el, this.financeSearchDeps());
+          restoreFinanceSearchFocus(el, searchFocus);
       }
 
       if (!el._financeEventsBound) {
