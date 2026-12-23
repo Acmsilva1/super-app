@@ -54,6 +54,7 @@ it('a sanitização do app remove <style> do innerHTML, mas o atalho ainda carre
  expect(probe.querySelector('.home-training-picker')?.textContent).toBe('ok');
 
  await openHomeTrainingQuick();
+ document.querySelector('[data-training-confirm]')?.click();
  const overlay=document.querySelector('[data-home-training-overlay]');
  expect(overlay).not.toBeNull();
  expect(overlay.querySelector('style')).toBeNull();
