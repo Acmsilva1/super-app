@@ -139,6 +139,7 @@ describe('busca no extrato diário', () => {
     type(root, 'extrato', 'mercado');
     const input = root.querySelector('[data-fin-search-input="extrato"]');
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(input.value).toBe('');
     expect(visibleIds(root, 'ul[data-paginate="fin-extrato"]')).toEqual(['11', '12', '13', '14', '15']);
   });
@@ -153,5 +154,122 @@ describe('busca no extrato diário', () => {
   it('o HTML do campo não tem handlers inline', () => {
     expect(renderFinanceSearchHtml('extrato')).not.toMatch(/\son[a-z]+=/i);
     expect(renderFinanceSearchHtml('fixas')).toContain('type="search"');
+  });
+});
+
+const suggestionLabels = (root) => [...root.querySelectorAll('[data-fin-search-suggestion]')]
+  .map((node) => node.getAttribute('data-fin-search-suggestion'));
+const menuOf = (root, scope) => root.querySelector(`[data-fin-search-suggestions="${scope}"]`);
+const focusInput = (root, scope) => {
+  const input = root.querySelector(`[data-fin-search-input="${scope}"]`);
+  input.focus();
+  input.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+  return input;
+};
+
+describe('sugestões de nomes da página nas despesas fixas', () => {
+  it('abre no foco com os nomes de pendentes e pagas', () => {
+    const { root } = mount('fixas');
+    expect(menuOf(root, 'fixas').hidden).toBe(true);
+    focusInput(root, 'fixas');
+    expect(menuOf(root, 'fixas').hidden).toBe(false);
+    expect(suggestionLabels(root).sort()).toEqual(['Aluguel', 'Carone', 'Internet', 'Netflix', 'Supermercado BH']);
+  });
+
+  it('filtra as sugestões enquanto digita, inclusive por sinônimo', () => {
+    const { root } = mount('fixas');
+    type(root, 'fixas', 'supermercado');
+    expect(suggestionLabels(root)[0]).toBe('Supermercado BH');
+    expect(suggestionLabels(root)).toContain('Carone');
+    expect(suggestionLabels(root)).not.toContain('Netflix');
+  });
+
+  it('clicar numa sugestão preenche o campo, filtra exatas + próximas, atualiza o total e fecha o menu', () => {
+    const { root } = mount('fixas');
+    const input = type(root, 'fixas', 'supermercado');
+    const option = [...root.querySelectorAll('[data-fin-search-suggestion]')].find((node) => node.getAttribute('data-fin-search-suggestion') === 'Carone');
+    option.dispatchEvent(new Event('pointerdown', { bubbles: true, cancelable: true }));
+    option.click();
+    expect(input.value).toBe('Carone');
+    expect(menuOf(root, 'fixas').hidden).toBe(true);
+    expect(visibleIds(root, 'ul[data-paginate="fin-fixas-pagas"]')).toEqual(['4']);
+    expect(visibleIds(root, 'ul[data-paginate="fin-fixas-pendentes"]')).toEqual(['3']);
+    expect(root.querySelector('[data-finance-row-id="3"] .fin-search-near')).not.toBeNull();
+    expect(root.querySelector('[data-fin-search-summary="fixas"]').textContent).toBe('2 encontradas • R$ 500,00 (1 exata, 1 próxima)');
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('pointerdown na sugestão não tira o foco do campo', () => {
+    const { root } = mount('fixas');
+    focusInput(root, 'fixas');
+    const option = root.querySelector('[data-fin-search-suggestion]');
+    const event = new Event('pointerdown', { bubbles: true, cancelable: true });
+    option.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it('Escape fecha o menu sem apagar o texto; clique fora também fecha', () => {
+    const { root } = mount('fixas');
+    const input = type(root, 'fixas', 'alu');
+    expect(menuOf(root, 'fixas').hidden).toBe(false);
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(menuOf(root, 'fixas').hidden).toBe(true);
+    expect(input.value).toBe('alu');
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect(menuOf(root, 'fixas').hidden).toBe(false);
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(menuOf(root, 'fixas').hidden).toBe(true);
+    expect(input.value).toBe('alu');
+  });
+
+  it('botão de seta abre e fecha o menu', () => {
+    const { root } = mount('fixas');
+    const toggle = root.querySelector('[data-fin-search-toggle="fixas"]');
+    toggle.click();
+    expect(menuOf(root, 'fixas').hidden).toBe(false);
+    toggle.click();
+    expect(menuOf(root, 'fixas').hidden).toBe(true);
+  });
+
+  it('depois de nova renderização, o menu aberto reflete os nomes atuais', () => {
+    const { root, deps } = mount('fixas');
+    focusInput(root, 'fixas');
+    const html = root.innerHTML;
+    root.innerHTML = html;
+    const smaller = fixas.filter((r) => r.id !== 5);
+    mountFinanceSearch(root, { ...deps, rowsFor: () => smaller });
+    expect(menuOf(root, 'fixas').hidden).toBe(false);
+    expect(suggestionLabels(root)).not.toContain('Netflix');
+  });
+});
+
+describe('sugestões de nomes da página no extrato diário', () => {
+  it('abre no foco e mostra os nomes do mês com contagem quando repetem', () => {
+    extrato.push({ id: 16, descricao: 'Extrabom', valor: 10 });
+    const { root } = mount('extrato');
+    focusInput(root, 'extrato');
+    const extrabom = [...root.querySelectorAll('[data-fin-search-suggestion]')].find((node) => node.getAttribute('data-fin-search-suggestion') === 'Extrabom');
+    expect(extrabom.querySelector('.fin-search__suggestion-count')?.textContent).toBe('2x');
+    extrato.pop();
+  });
+
+  it('escolher sugestão por sinônimo filtra o extrato e soma', () => {
+    const { root } = mount('extrato');
+    const input = type(root, 'extrato', 'supermercado');
+    const option = [...root.querySelectorAll('[data-fin-search-suggestion]')].find((node) => node.getAttribute('data-fin-search-suggestion') === 'Extrabom');
+    expect(option.querySelector('.fin-search-near')?.textContent).toBe('próxima');
+    option.click();
+    expect(input.value).toBe('Extrabom');
+    expect(menuOf(root, 'extrato').hidden).toBe(true);
+    expect(visibleIds(root, 'ul[data-paginate="fin-extrato"]').sort()).toEqual(['11', '13']);
+    expect(root.querySelector('[data-fin-search-summary="extrato"]').textContent).toBe('2 lançamentos • R$ 340,30 (1 exata, 1 próxima)');
+  });
+
+  it('mostra nomes com HTML como texto, sem criar elementos', () => {
+    const { root } = mount('extrato');
+    focusInput(root, 'extrato');
+    expect(suggestionLabels(root)).toContain('<img src=x onerror=alert(1)>');
+    expect(menuOf(root, 'extrato').querySelector('img')).toBeNull();
+    expect(renderFinanceSearchHtml('extrato')).not.toMatch(/\son[a-z]+=/i);
   });
 });

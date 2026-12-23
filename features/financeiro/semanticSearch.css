@@ -85,3 +85,128 @@
 .fin-list .fin-empty[hidden] {
   display: none;
 }
+
+/* Menu com os nomes que já estão na lista da página atual. */
+.fin-search {
+  position: relative;
+}
+
+.fin-search__toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--bk-muted, #6b7079);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.fin-search__toggle:hover {
+  background: var(--bk-bg, #f2f3f5);
+  color: var(--bk-ink, #1b1d21);
+}
+
+.fin-search__toggle:focus-visible {
+  outline: 2px solid var(--bk-primary, #c00);
+  outline-offset: 1px;
+}
+
+.fin-search.is-suggestions-open .fin-search__toggle {
+  transform: rotate(180deg);
+}
+
+.fin-search__suggestions {
+  position: absolute;
+  top: calc(2.75rem + 2px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  padding: 0.4rem;
+  border: 1px solid var(--bk-line, #e2e4e8);
+  border-radius: 12px;
+  background: var(--bk-surface, #fff);
+  color: var(--bk-ink, #1b1d21);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.14);
+}
+
+.fin-search__suggestions-title {
+  margin: 0.15rem 0.5rem 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--bk-muted, #6b7079);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fin-search__suggestions-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: min(16rem, 45vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.fin-search__suggestion {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.4rem 0.6rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.92rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fin-search__suggestion:hover,
+.fin-search__suggestion.is-active {
+  background: var(--bk-bg, #f2f3f5);
+}
+
+.fin-search__suggestion:focus-visible {
+  outline: 2px solid var(--bk-primary, #c00);
+  outline-offset: -2px;
+}
+
+.fin-search__suggestion-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fin-search__suggestion .fin-search-near {
+  flex: 0 0 auto;
+}
+
+.fin-search__suggestion-count {
+  flex: 0 0 auto;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: var(--bk-bg, #f2f3f5);
+  color: var(--bk-muted, #6b7079);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.fin-search__suggestion-empty {
+  padding: 0.6rem;
+  font-size: 0.85rem;
+  color: var(--bk-muted, #6b7079);
+  text-align: center;
+}
