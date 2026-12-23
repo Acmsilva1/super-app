@@ -29,6 +29,10 @@
   min-width: 0;
   min-height: 2.75rem;
   border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.95rem;
   /* Sem contorno azul global (utilities.css input:focus-visible): o foco aparece na borda do campo. */
   outline: none;
 }
@@ -37,7 +41,6 @@
 .fin-search__input:focus-visible {
   outline: none;
 }
-
 
 .fin-search__input::placeholder {
   color: var(--bk-muted, #6b7079);
